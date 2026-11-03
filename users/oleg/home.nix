@@ -80,6 +80,13 @@ in
   home.sessionVariables = {
     EDITOR = "vim";
     VISUAL = "vim";
+
+    # The AWS CLI and OpenTofu pick their profile from this; without it every
+    # call needs --profile. The profile itself (Google sign-in through IAM
+    # Identity Center) is in ~/.aws/config, set up per monorepo/infra/aws/README.md.
+    # A profile rather than [default] so that a second account later is an
+    # explicit switch, never a bare call landing in the wrong one.
+    AWS_PROFILE = "cfoods-sso";
   };
 
   home.packages = with pkgs; [
