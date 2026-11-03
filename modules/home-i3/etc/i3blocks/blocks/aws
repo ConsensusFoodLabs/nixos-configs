@@ -4,8 +4,14 @@
 # Google account.
 #
 #   AWS 11:34   signed in, 11h34m until the next sign-in is due
-#   AWS         grey: $AWS_PROFILE is not an SSO profile; yellow: could not
+#   AWS         grey: no profile, or not an SSO one; yellow: could not
 #               check, usually no network; red: signed out, click to sign in
+#
+# Which profile: the `profile=` property of this block in ../config, which
+# i3blocks exports into the block's environment. Set there rather than read
+# from the session's AWS_PROFILE, so the bar reports the same profile
+# whatever a shell has exported, and a session with no AWS_PROFILE at all
+# still gets a bar that works.
 #
 # What runs out. The profile signs in through IAM Identity Center with the
 # company's Google account (monorepo/infra/aws/README.md). The CLI holds
@@ -48,7 +54,7 @@
 # only thing it stores is an email address.
 set -euo pipefail
 
-profile=${AWS_PROFILE:-default}
+profile=${profile:-}
 aws_dir=$HOME/.aws
 state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/i3blocks
 chrome_state="$HOME/.config/google-chrome/Local State"
@@ -65,6 +71,7 @@ grey="#5C6370"
 # when nothing is cached. Prints nothing when the profile does not sign in
 # through an SSO session.
 cached() {
+  [[ -n $profile ]] || return 0
   python3 -I - "$aws_dir" "$profile" <<'PY'
 import configparser, datetime, hashlib, json, os, sys
 
@@ -98,7 +105,7 @@ PY
 # back; the credentials themselves never leave the CLI's cache.
 probe() {
   local arn
-  if arn=$(AWS_PAGER="" timeout 60 aws sts get-caller-identity \
+  if arn=$(AWS_PROFILE=$profile AWS_PAGER="" timeout 60 aws sts get-caller-identity \
       --query Arn --output text 2>&1 </dev/null); then
     mkdir -p "$state_dir"
     echo "${arn##*/}" >"$state_dir/aws-account"
