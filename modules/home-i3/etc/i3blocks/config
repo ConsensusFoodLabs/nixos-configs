@@ -40,5 +40,11 @@ interval=10
 interval=60
 signal=11
 
+# AWS sign-in and how long the credentials have left. Click to sign in again,
+# in Chrome. The signal is raised by the block itself when a sign-in finishes.
+[aws]
+interval=60
+signal=12
+
 [datetime]
 interval=1

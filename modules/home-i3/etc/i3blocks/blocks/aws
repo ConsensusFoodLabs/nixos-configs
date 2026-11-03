@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# AWS sign-in: how long the credentials have left, and whether the CLI can
+# still get new ones. Click to sign in again, in Chrome, as the right
+# Google account.
+#
+#   AWS 11:34   signed in, 11h34m until the next sign-in is due
+#   AWS         grey: $AWS_PROFILE is not an SSO profile; yellow: could not
+#               check, usually no network; red: signed out, click to sign in
+#
+# What runs out. The profile signs in through IAM Identity Center with the
+# company's Google account (monorepo/infra/aws/README.md). The CLI holds
+# two things from that, both under ~/.aws, both read-only here:
+#
+#   - Role credentials, cli/cache/<key>.json, minted on the first command
+#     after a sign-in and good for the permission set's twelve hours. Their
+#     expiry is written in the file, so that is the countdown. The key is
+#     the CLI's own: sha1 of the profile's account, role and session name.
+#   - The sign-in token, sso/cache/<sha1 of the session name>.json, which
+#     the CLI renews by itself for as long as the access portal session
+#     lasts (eight hours by default, set in the Identity Center console).
+#     Its expiry is the hourly access token's, not the session's, and the
+#     session's end is written nowhere, so the token is not counted down.
+#
+# When the credentials run out the block asks the CLI for the identity it
+# has, which mints new credentials if the portal session is still alive
+# and otherwise fails with the SSO-expired error: the one thing the CLI is
+# started for, since its start-up is too slow to pay every tick. With the
+# default settings the portal session ends before the credentials do, so
+# in practice that probe fails and the block turns red twelve hours after
+# the first command; raise the portal session past twelve hours and the
+# probe renews instead, and the countdown starts again.
+#
+# Click: `aws sso login` in a terminal so its output is visible, with
+# BROWSER pointed at Chrome and the profile whose signed-in Google account
+# is the one the credentials were issued to — the CLI puts that account in
+# the identity ARN, and the block keeps the last one it saw under
+# $XDG_STATE_HOME — so the consent page opens already signed in as the
+# right user. Before any identity has been seen, Chrome opens in whichever
+# profile it last had in front.
+#
+# A failed sign-in stores nothing: the CLI writes the token only after the
+# browser flow completes. An abandoned one would wait for the browser for
+# good, so a click first ends any sign-in this block still has waiting —
+# the terminal's shell records its process id, and its process group is
+# killed — and a sign-in that gets no answer in ten minutes gives up.
+#
+# Nothing here prints a token or a secret, and the block holds none; the
+# only thing it stores is an email address.
+set -euo pipefail
+
+profile=${AWS_PROFILE:-default}
+aws_dir=$HOME/.aws
+state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/i3blocks
+chrome_state="$HOME/.config/google-chrome/Local State"
+# Matches signal=12 in ../config: raised after a sign-in so the block
+# redraws then rather than at its next tick.
+signal=12
+
+red="#E06C75"
+yellow="#E5C07B"
+grey="#5C6370"
+
+# The profile's SSO session name and the expiry of its cached role
+# credentials, printed as "<session><tab><unix time>", the second empty
+# when nothing is cached. Prints nothing when the profile does not sign in
+# through an SSO session.
+cached() {
+  python3 -I - "$aws_dir" "$profile" <<'PY'
+import configparser, datetime, hashlib, json, os, sys
+
+d, profile = sys.argv[1], sys.argv[2]
+ini = configparser.ConfigParser()
+ini.read(os.path.join(d, "config"))
+section = "default" if profile == "default" else "profile " + profile
+session = ini.get(section, "sso_session", fallback="").strip()
+account = ini.get(section, "sso_account_id", fallback="").strip()
+role = ini.get(section, "sso_role_name", fallback="").strip()
+if not (session and account and role):
+    sys.exit(0)
+
+# The CLI's cache key for these credentials (botocore SSOCredentialFetcher).
+args = {"accountId": account, "roleName": role, "sessionName": session}
+key = hashlib.sha1(json.dumps(args, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+expiry = ""
+try:
+    with open(os.path.join(d, "cli", "cache", key + ".json")) as f:
+        when = json.load(f)["Credentials"]["Expiration"]
+    t = datetime.datetime.fromisoformat(when.replace("Z", "+00:00"))
+    expiry = str(int(t.timestamp()))
+except (OSError, KeyError, TypeError, ValueError):
+    pass
+print(session + "\t" + expiry)
+PY
+}
+
+# Ask the CLI who it is, which mints new credentials if it can. The
+# answer's account is remembered for the browser; the error text comes
+# back; the credentials themselves never leave the CLI's cache.
+probe() {
+  local arn
+  if arn=$(AWS_PAGER="" timeout 60 aws sts get-caller-identity \
+      --query Arn --output text 2>&1 </dev/null); then
+    mkdir -p "$state_dir"
+    echo "${arn##*/}" >"$state_dir/aws-account"
+  else
+    printf '%s\n' "$arn"
+    return 1
+  fi
+}
+
+# The Chrome profile directory whose signed-in account is $1, if any.
+chrome_profile() {
+  [[ -r $chrome_state ]] || return 0
+  jq -r --arg user "$1" '
+    .profile.info_cache | to_entries[] | select(.value.user_name == $user) | .key
+  ' "$chrome_state" 2>/dev/null | head -n 1
+}
+
+login() {
+  local account profile_dir browser
+  account=$(cat "$state_dir/aws-account" 2>/dev/null || true)
+  profile_dir=$(chrome_profile "$account")
+  # Python's webbrowser module reads BROWSER: a command line with %s for
+  # the URL, and a trailing & so it does not wait for Chrome to exit —
+  # without that a Chrome started fresh would block the CLI from ever
+  # serving the redirect the sign-in ends with.
+  # shellcheck disable=SC2016 # the quotes are for webbrowser's shlex, not bash
+  browser="google-chrome-stable${profile_dir:+ --profile-directory='$profile_dir'} %s &"
+  # Detached and with no inherited stdout: i3blocks reads this block's
+  # output until end-of-file, which a terminal holding it open would
+  # postpone until it closed. The shell in the terminal leads a session
+  # of its own, courtesy of the terminal's pty, so its process id names
+  # the group the CLI runs in — provided timeout keeps it in the
+  # foreground group instead of making one of its own, hence
+  # --foreground.
+  end_previous_login
+  mkdir -p "$state_dir"
+  # shellcheck disable=SC2016 # $1, $2, $3 and $$ are the inner bash's
+  setsid -f i3-sensible-terminal -e bash -c '
+    echo $$ >"$3"
+    BROWSER=$1 timeout --foreground 600 aws sso login --profile "$2"
+    status=$?
+    rm -f "$3"
+    pkill -RTMIN+'"$signal"' -x i3blocks
+    if (( status == 124 )); then
+      read -rp "aws sso login gave up waiting for the browser. Press Enter to close."
+    elif (( status != 0 )); then
+      read -rp "aws sso login failed. Press Enter to close."
+    fi
+  ' aws-login "$browser" "$profile" "$state_dir/aws-login.pid" >/dev/null 2>&1
+}
+
+# End a sign-in launched earlier by this block that is still waiting.
+end_previous_login() {
+  local pid
+  pid=$(cat "$state_dir/aws-login.pid" 2>/dev/null) || return 0
+  [[ $pid =~ ^[0-9]+$ ]] || return 0
+  # Only if that process id still leads the session this block started,
+  # not whatever may have been given the number since.
+  if [[ $(ps -o sid= -p "$pid" 2>/dev/null | tr -d ' ') == "$pid" ]] &&
+     ps -o args= -p "$pid" 2>/dev/null | grep -q 'aws-login'; then
+    kill -- -"$pid" 2>/dev/null || true
+  fi
+  rm -f "$state_dir/aws-login.pid"
+}
+
+show() {
+  echo "$1"
+  echo "AWS"
+  [[ $# -gt 1 ]] && echo "$2"
+  exit 0
+}
+
+IFS=$'\t' read -r session expiry <<<"$(cached)"
+
+case "${BLOCK_BUTTON:-}" in
+  1) [[ -n $session ]] && login ;;
+esac
+
+[[ -n $session ]] || show "AWS" "$grey"
+
+now=$(date +%s)
+if [[ -z $expiry || $expiry -le $now ]]; then
+  if err=$(probe); then
+    IFS=$'\t' read -r session expiry <<<"$(cached)"
+  elif grep -qiE 'SSO session|SSO Token|Unauthorized|Forbidden|expired' <<<"$err"; then
+    show "AWS" "$red"
+  else
+    show "AWS" "$yellow"
+  fi
+fi
+
+left=$(( ${expiry:-$now} - now ))
+(( left > 0 )) || left=0
+show "$(printf 'AWS %d:%02d' $(( left / 3600 )) $(( left % 3600 / 60 )))"
