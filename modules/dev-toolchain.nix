@@ -116,6 +116,14 @@
     just-lsp
     google-cloud-sdk
 
+    # The AWS account is applied as code from the monorepo's infra/aws tree
+    # (its flake pins the same three for the people who need exact versions).
+    # OpenTofu rather than HashiCorp Terraform: same HCL, MPL rather than BSL,
+    # so no allowlist entry in profiles/base.nix (D20).
+    opentofu
+    awscli2
+    tflint
+
     # Pinned rather than plain `python3` because this nixpkgs's `python3`
     # still resolves to 3.13; naming the version gets us 3.14 explicitly.
     python314
