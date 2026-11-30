@@ -43,5 +43,31 @@
   # to this model rather than the fleet.
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
+  # TrackPoint: tell udev that it is one, because the kernel does not.
+  #
+  # psmouse's TrackPoint probe does not recognise this machine's stick (PNP
+  # ID LEN033c), so it falls through to a bare three-button PS/2 mouse. It
+  # shows up as "PS/2 Logitech Mouse" — the Logitech probe runs first, logs
+  # `logips2pp: Detected unknown Logitech mouse model 4`, backs out, and
+  # leaves its vendor string behind. Seen on 7.3.4.
+  #
+  # Nothing visibly breaks, which is how it went unnoticed: the stick moves
+  # the pointer and the middle button scrolls. What is missing is everything
+  # libinput does only for a pointing stick — its TrackPoint acceleration
+  # curve, and pairing the stick with the touchpad so that the pad is ignored
+  # for 300 ms after the stick moves, since the hand steering the stick is
+  # resting on the pad.
+  #
+  # ID_INPUT_POINTINGSTICK is the property libinput keys on, and setting it
+  # from the hwdb is how systemd's own 70-pointingstick.hwdb covers sticks
+  # the kernel leaves untagged. The match includes the DMI product version,
+  # so it cannot reach another model, and it matches the wrong name the
+  # device has today: once a kernel identifies the TrackPoint itself the
+  # name changes, this stops matching, and it can be deleted.
+  services.udev.extraHwdb = ''
+    evdev:name:PS/2 Logitech Mouse:dmi:*:svnLENOVO:*:pvrThinkPadX1CarbonGen14:*
+     ID_INPUT_POINTINGSTICK=1
+  '';
+
   powerManagement.cpuFreqGovernor = lib.mkDefault "powersave";
 }

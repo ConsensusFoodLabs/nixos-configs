@@ -55,7 +55,42 @@ in
     # Bluetooth tray applet. GNOME has its own; i3 has nothing.
     services.blueman.enable = true;
 
-    services.libinput.enable = true;
+    # Pointing devices. On GNOME, mutter applies its own input settings and
+    # ignores all of this. On i3 nothing does, so a touchpad behaves however
+    # the X config generated from these options says — and where an option
+    # is not set here, that is NixOS's default rather than libinput's. The
+    # two disagree, and NixOS writes its own out explicitly, so libinput's
+    # never gets a say.
+    services.libinput = {
+      enable = true;
+
+      # Ignore the touchpad while the built-in keyboard is being typed on.
+      # NixOS defaults this to off; libinput and GNOME both default it to on.
+      # With it off and tap-to-click on (NixOS's default, left alone), a palm
+      # or thumb brushing the pad mid-sentence is a click wherever the pointer
+      # happens to be, and focus goes with it.
+      #
+      # libinput holds the pad off for 200 ms after a single keystroke and
+      # 500 ms after several, and a touch that began inside that window stays
+      # ignored until it lifts, so a resting palm does not wake up when the
+      # typing stops. A key pressed while Ctrl, Alt or Super is held does not
+      # count, which keeps Ctrl+click, Ctrl+scroll and window-manager
+      # bindings immediate; pressing the pad down to click works throughout.
+      # Only the built-in keyboard triggers it, never an external one.
+      touchpad.disableWhileTyping = true;
+
+      # No left+right = middle emulation on mice, the TrackPoint included.
+      # NixOS defaults this to on; libinput defaults it to off for anything
+      # with a real middle button, because emulation holds back every left or
+      # right press by up to 50 ms while it waits to see whether the other
+      # button follows. A mouse with no middle button keeps its emulation
+      # regardless: libinput does not offer the switch there.
+      #
+      # Deliberately not set for the touchpad. There, turning emulation off
+      # makes libinput carve a middle-click zone out of the bottom edge of
+      # the pad, and a stray middle click on X11 is a paste.
+      mouse.middleEmulation = false;
+    };
 
     # The settings backend GTK and GNOME applications store their
     # preferences in. GNOME enables it; without it every such application

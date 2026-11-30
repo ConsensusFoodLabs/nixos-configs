@@ -1242,6 +1242,31 @@ driverless IPP, which CUPS plus the Avahi added above already handles. Adding
 support printers we have not met. When a specific printer fails, add the
 driver it needs and say which printer in the commit.
 
+### Third pass: the touchpad
+
+Found by using the machine rather than by audit: typing kept moving focus.
+
+- **Disable-while-typing.** GNOME turns it on and applies it itself. Under
+  i3 the touchpad does what the generated X configuration says, and NixOS's
+  `services.libinput.touchpad.disableWhileTyping` defaults to **off** —
+  written out explicitly, so libinput's own default of on never applies. With
+  tap-to-click on, a palm brushing the pad mid-sentence was a click wherever
+  the pointer happened to be. Now on, in `modules/desktop/i3`.
+
+  The lesson is narrower than the one above but the same shape: on i3 an
+  unset `services.libinput` option means NixOS's default, not libinput's and
+  not GNOME's, and the three do not agree. Middle-button emulation was the
+  other one worth changing; the reasons are in the comments there.
+
+- **The TrackPoint was not a TrackPoint.** Nothing to do with GNOME, found
+  in the same look: the kernel does not identify the X1 Carbon Gen 14's
+  stick, so libinput treated it as a mouse and never paired it with the
+  touchpad. Tagged from the hwdb in `hosts/thinkpad-x1c-gen14/hardware.nix`,
+  which says what was missing and when the entry can go.
+
+Left alone on purpose: tap-to-click stays on, and the touchpad keeps its
+software button areas. Those are habits, not faults.
+
 ## D38 — Three layers of home configuration, chosen by the machine
 
 **Decided:** a user's home-manager configuration is composed from layers in
