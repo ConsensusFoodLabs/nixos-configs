@@ -73,9 +73,14 @@ in
   # Built from the shared config rather than copied, so it keeps following
   # it; the block itself joins the shared ones (that directory is linked file
   # by file).
-  home.file.".config/i3blocks/config".text =
+  #
+  # `.source`, not `.text`: home-manager turns `.text` into a `.source` set
+  # with mkDefault, the same priority modules/home-i3 uses, and the two
+  # conflict. A plain `.source` wins, like the i3 config above.
+  home.file.".config/i3blocks/config".source = pkgs.writeText "i3blocks-config" (
     builtins.replaceStrings [ "[datetime]" ] [ "[dlight]\ninterval=10\n\n[datetime]" ]
-      (builtins.readFile ../../modules/home-i3/etc/i3blocks/config);
+      (builtins.readFile ../../modules/home-i3/etc/i3blocks/config)
+  );
   home.file.".config/i3blocks/blocks/dlight".source = "${dlightBlock}/bin/dlight";
 
   # US as the base layout, Russian as a second one, switched by pressing both
