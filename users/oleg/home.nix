@@ -49,6 +49,15 @@ let
     };
     Install.WantedBy = [ "default.target" ];
   };
+
+  # i3blocks block for my desk lamp at home, through its web API. Built with
+  # its tools rather than trusting PATH: nothing else here pulls in
+  # xdg-open. See etc/i3blocks/dlight.sh.
+  dlightBlock = pkgs.writeShellApplication {
+    name = "dlight";
+    runtimeInputs = with pkgs; [ curl jq xdg-utils util-linux ];
+    text = builtins.readFile ./etc/i3blocks/dlight.sh;
+  };
 in
 {
   # My own i3 configuration, replacing the conventional default from
@@ -59,6 +68,15 @@ in
   # social), a `go` mode on $mod+g for reaching them, non-standard focus keys,
   # and per-application workspace assignments.
   home.file.".config/i3/config".source = ./etc/i3/config;
+
+  # The shared i3blocks bar plus my desk-lamp block, just before the clock.
+  # Built from the shared config rather than copied, so it keeps following
+  # it; the block itself joins the shared ones (that directory is linked file
+  # by file).
+  home.file.".config/i3blocks/config".text =
+    builtins.replaceStrings [ "[datetime]" ] [ "[dlight]\ninterval=10\n\n[datetime]" ]
+      (builtins.readFile ../../modules/home-i3/etc/i3blocks/config);
+  home.file.".config/i3blocks/blocks/dlight".source = "${dlightBlock}/bin/dlight";
 
   # US as the base layout, Russian as a second one, switched by pressing both
   # Alt keys together (grp:alts_toggle).
