@@ -15,6 +15,17 @@ recipients listed in `.sops.yaml` at the repository root, and are safe in this
 public repository *for exactly as long as that stays true*. A pre-commit hook
 refuses any `.yaml` here that is not encrypted.
 
+A **Mac** has a file here too, and it holds one thing:
+
+| key | what it is |
+| --- | --- |
+| `serial_number` | the Mac's serial, which is how `fleet-macnames build` knows which machine gets which hostname (D44) |
+
+It is made with `nix run .#fleet-macnames -- add <hostname>`, not with
+`fleet-mksecrets`, which refuses a Mac: there is no disk passphrase to issue
+for a machine this repository does not install. Everything below about
+rotating applies to the NixOS laptops only.
+
 ## Creating them
 
 On an administrator workstation, in a checkout of this repository:

@@ -52,7 +52,8 @@ devices.
                            home-manager layers (D38)
     modules/               other shared system modules
     users/<name>/          per-developer config (home-manager)
-    scripts/               fleet-install, fleet-mksecrets, fleet-mkstick
+    scripts/               fleet-install, fleet-mksecrets, fleet-mkstick,
+                           fleet-macnames (and what it puts on a Mac)
     docs/                  decisions and operating procedures
 
 ## Common commands

@@ -102,6 +102,29 @@
           text = builtins.readFile ./scripts/fleet-mkstick;
         };
 
+        # What a Mac runs to take its inventory hostname (D44). It is a
+        # macOS script and nothing here executes it; it is a package so that
+        # shellcheck sees it, and so that fleet-macnames ships the checked
+        # copy from this revision rather than whatever is in a working tree.
+        fleet-macname = pkgs.runCommand "fleet-macname"
+          { nativeBuildInputs = [ pkgs.shellcheck ]; }
+          ''
+            shellcheck --shell=sh ${./scripts/macos/fleet-macname}
+            install -Dm755 ${./scripts/macos/fleet-macname} $out/fleet-macname
+          '';
+
+        # Run on an administrator workstation to record a Mac's serial and to
+        # build the archive that names the Macs:
+        #   nix run .#fleet-macnames -- add <hostname>
+        #   nix run .#fleet-macnames -- build
+        fleet-macnames = pkgs.writeShellApplication {
+          name = "fleet-macnames";
+          runtimeInputs = with pkgs; [ coreutils gawk git gnugrep jq nix sops zip ];
+          text = ''
+            FLEET_MACNAME_SCRIPT=''${FLEET_MACNAME_SCRIPT:-${self.packages.x86_64-linux.fleet-macname}/fleet-macname}
+          '' + builtins.readFile ./scripts/fleet-macnames;
+        };
+
         # Destroys the key partition afterwards. Manual, never automatic (D29).
         fleet-wipe-key = import ./modules/installer/wipe-key.nix pkgs;
 
