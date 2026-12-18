@@ -1630,3 +1630,81 @@ same program the GNOME branch above can no longer use — the restriction is
 in the shell's D-Bus service, which the X11 backend never touches. It needs
 dconf for its settings, which the i3 branch now enables; without it the
 application runs on an in-memory backend and forgets its settings on exit.
+
+## D43 — Macs are managed by Apple Business, and only recorded here
+
+*2026-12-18.*
+
+**Decided:** the business unit's laptops are Macs running macOS, managed by
+the device management service built into Apple Business. This repository
+configures nothing on them. It records them: `fleet/inventory.nix` gains a
+`macs` set beside `devices`, holding `model` and `assignedTo`, and
+`docs/macos.md` is the procedure.
+
+Four things follow, decided with it:
+
+- **Identity is Google Workspace.** The domain is federated and directory
+  sync is on, so a Managed Apple Account is a Google account.
+- **The person is a local administrator of their Mac.** `admin` in the
+  inventory keeps its one meaning — fleet administrator, root on the NixOS
+  laptops (D12) — and is not set for someone because they have a Mac.
+- **No Nix on the Macs, for now.**
+- **The built-in service, not a third-party one.**
+
+**Why not one tool for both.** Each platform has exactly one mechanism that
+can make its security controls true, and they are different mechanisms. On a
+Mac, enrolment at first boot, FileVault escrow, remote lock and erase belong
+to device management and to nothing else; no configuration a user-space tool
+applies can do any of them. On NixOS the equivalent authority is the system
+configuration, and device management products have little to offer it. A
+single tool spanning both would be the real thing on one side and a
+reporting agent on the other.
+
+What should be shared is what is not mechanism: who holds which laptop, the
+policy both halves are held to, and how someone joins and leaves. That is the
+inventory and `docs/`, which is why the Macs are in one and get a page in the
+other.
+
+**Why a second set and not a flag on `devices`.** `devices` is walked in
+three places: `flake.nix` builds a system for every entry, and `fleet-install`
+and `fleet-mksecrets` each list its names to decide what may be installed or
+given disk credentials. A Mac in that set with a `platform` attribute would
+need a filter in all three, and the failure of forgetting one is
+`fleet-mksecrets` cheerfully minting and committing LUKS secrets for a
+machine that has no LUKS. A separate set cannot fail that way: code that has
+never heard of `macs` does the right thing by not knowing.
+
+The cost is that nothing evaluates `macs`, so nothing checks it. It is a
+record kept honest by review, which is what D13 deferred for `devices` too.
+
+**Why no Nix.** It would install — and nix-darwin would give each Mac a
+configuration output here — but it would deliver tooling to people who have
+not asked for any, and none of the controls above could move to it. It would
+also be configuration nobody can build: there is no CI (D8), the
+administrator workstation is x86_64 Linux, and a darwin change would reach a
+Mac without ever having been built.
+
+**Why the built-in service.** It costs nothing, it is where the Macs already
+appear, and two laptops do not justify a vendor. From macOS 26 a Mac enrolled
+through Apple Business can be moved to another service without being erased,
+so this is a choice that can be changed later without re-provisioning.
+
+**Why the Macs appeared on their own.** They were bought on the business
+account. That is worth repeating at the next purchase: a Mac bought at retail
+has to be added by hand, and its user can then remove it from management for
+30 days.
+
+**Status:** the inventory entries and federation exist. No Mac is enrolled,
+the baseline Blueprint is not built, and the FileVault escrow certificate
+does not exist. `docs/macos.md` marks each.
+
+**Revisit when:**
+
+- an engineer is issued a Mac — that is the case nix-darwin is for, and it
+  arrives with the question of how to build for a platform nobody here runs;
+- SOC 2 work starts. An auditor will ask for evidence that the baseline
+  holds, per machine, over time. Whether the built-in service reports enough
+  to answer that has not been looked at, and it is the likeliest reason to
+  move to a third-party service. The same question is open for the NixOS
+  half (D17);
+- the built-in service turns out unable to enforce part of the baseline.

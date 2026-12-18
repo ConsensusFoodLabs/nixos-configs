@@ -2,6 +2,10 @@
 
 Centralized NixOS configuration for Consensus Food Labs engineering laptops.
 
+The business unit's Macs are not configured from here — they are managed by
+Apple Business — but they are recorded in the same inventory. See
+[docs/macos.md](docs/macos.md).
+
 **Status: early.** The first machine (a ThinkPad X1 Carbon Gen 14) is being
 provisioned. Most of what is described in `docs/` is decided but not yet
 implemented — see the status markers in each document.
@@ -111,3 +115,4 @@ procedure, and `docs/provisioning.md` for the full install.
 | [operations.md](docs/operations.md) | Updating, rollback, drift, break-glass |
 | [access-control.md](docs/access-control.md) | Identity, privilege, onboarding, offboarding |
 | [software-policy.md](docs/software-policy.md) | What the software baseline does and does not control |
+| [macos.md](docs/macos.md) | The Macs: enrolment, baseline, recovery keys, reassignment |

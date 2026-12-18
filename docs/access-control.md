@@ -21,9 +21,16 @@ exist at all (D3).
 
     people.<name>   = { fullName; email; admin; active; }
     devices.<host>  = { model; assignedTo; profile; }
+    macs.<host>     = { model; assignedTo; }
 
 No hardware serials — those live in the private asset register, joined to this
 repository by hostname.
+
+`macs` is the exception to "everything derives from it". Macs are managed by
+Apple Business, not from here, and their entries are a record of who holds
+what and nothing more (D43). The rest of this document is about the NixOS
+laptops unless it says otherwise; `docs/macos.md` covers the Macs, including
+how onboarding and offboarding differ for one.
 
 ## Privilege
 
