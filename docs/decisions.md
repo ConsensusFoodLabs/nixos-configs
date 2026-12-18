@@ -1694,9 +1694,9 @@ account. That is worth repeating at the next purchase: a Mac bought at retail
 has to be added by hand, and its user can then remove it from management for
 30 days.
 
-**Status:** the inventory entries and federation exist. No Mac is enrolled,
-the baseline Blueprint is not built, and the FileVault escrow certificate
-does not exist. `docs/macos.md` marks each.
+**Status:** the inventory entries, federation and the baseline Blueprint
+exist, and one Mac is enrolled as a test. The FileVault escrow has not been
+tested. `docs/macos.md` marks each.
 
 **Revisit when:**
 
