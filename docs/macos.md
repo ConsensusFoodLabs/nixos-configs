@@ -1,8 +1,11 @@
 # Macs
 
-**Status: draft.** Two MacBook Airs are in Apple Business and neither has been
-enrolled. The identity half is done; the baseline and the recovery-key escrow
-are decided but not built. Each section says which it is.
+**Status: one Mac enrolled, as a test.** `mba-igor` went through enrolment in
+December 2026 and the baseline was checked on it. Two things are still
+unproven: that an escrowed FileVault recovery key can actually be decrypted,
+and that an ordinary person — not an administrator — is sent through Google
+when they sign in. `mba-wan` is not enrolled. Each section says what has and
+has not been seen to work.
 
 ## How a Mac is managed
 
@@ -44,13 +47,22 @@ nobody is a typo that will sit there until someone reads it.
 
 ## Identity
 
-**Done.** The domain is federated with Google Workspace and directory sync is
-on, so a person's Managed Apple Account is their Google account: same address,
-same password, same second factor. Creating or suspending someone in Google
+**Set up. The Google sign-in path has not been exercised on a Mac.**
+
+The domain is federated with Google Workspace and directory sync is on, so a
+person's Managed Apple Account is their Google account: same address, same
+password, same second factor. Creating or suspending someone in Google
 Workspace is what creates or suspends them in Apple Business.
 
-Two things this does not do:
+Three things this does not do:
 
+- **It does not apply to Organization Administrators.** Apple excludes that
+  role from federated sign-in: an administrator's Managed Apple Account keeps
+  its own Apple password and is asked for it directly, with no trip through
+  Google. This is by design and not a fault in the federation. It is also why
+  the first enrolment proved less than it appears to — it was done with an
+  administrator's account, so nobody has yet signed in to a Mac through
+  Google.
 - **The login password on the Mac is a separate, local password.** Suspending
   a Google account stops the person signing in to Apple services. It does not
   lock the laptop in their bag. That takes a lock or an erase from Apple
@@ -58,9 +70,15 @@ Two things this does not do:
 - **It does not cover personal Apple Accounts.** Once a domain is federated
   nobody can create a new personal Apple Account on it.
 
+**Not yet decided:** whether the Organization Administrator should be a
+dedicated account rather than a person's everyday one, and who the second
+administrator is. An administrator account has a password that Google cannot
+reset, so the reasoning that puts a floor of two under the administrator age
+key (D25) applies here unchanged.
+
 ## Enrolling a Mac
 
-**Not yet executed.** Expect corrections after the first one.
+**Executed once**, on `mba-igor`, by an administrator.
 
 Both Macs were bought on the business account, so they appeared in Apple
 Business on their own and belong to the organization from the first boot. A
@@ -69,43 +87,81 @@ Configurator on an iPhone, and then carries a 30-day window in which its user
 can remove it from management.
 
 1. Add the person to `people` and the Mac to `macs`, by pull request.
-2. In Apple Business, check the Mac is assigned to the built-in device
-   management service and that the baseline Blueprint is assigned to the
-   person. **Do this before the Mac is first switched on.**
-3. Hand over the Mac unopened, or erased. Enrolment happens in Setup
-   Assistant, on a new or erased Mac. One that was set up before step 2 was
+2. For someone who is not an administrator, have them sign in at
+   account.apple.com first and confirm they are sent to Google. Until this has
+   been seen to work once, find out here and not at the handover.
+3. In Apple Business, check the Mac is assigned to the built-in device
+   management service. **Do this before the Mac is first switched on.** The
+   baseline needs no step of its own: it is assigned to everyone (below).
+4. Hand over the Mac unopened, or erased. Enrolment happens in Setup
+   Assistant, on a new or erased Mac. One that was set up before step 3 was
    done is not enrolled, and the way back is to erase it.
-4. The person signs in with their Google account during setup.
-5. Confirm in Apple Business that the Mac shows as enrolled and that FileVault
-   is on, and record it in the asset register.
+5. The person joins a network by hand and signs in with their work account
+   during setup.
+6. Check the result on the Mac:
+
+       profiles status -type enrollment
+       fdesetup status
+       /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+
+   Both enrolment lines should say yes, FileVault should be on, and the
+   firewall enabled. Leave it idle and confirm it locks.
+7. Download and decrypt its recovery key (below), and record the Mac in the
+   asset register.
 
 ## The baseline
 
-**Decided, not built.** One Blueprint, assigned to people rather than to
-machines, making the same claims the NixOS baseline makes:
+**Built, and checked on one Mac.**
 
-- FileVault on, with the recovery key escrowed.
-- The screen locks when idle and needs a password to unlock.
-- macOS updates are installed by a deadline rather than when convenient.
-- The firewall is on.
+One Blueprint, assigned to the **All Users** group, so that it applies to a
+new person without anyone remembering to add them. It carries four
+configurations, and each was seen in effect on `mba-igor`:
 
-Only the first of these has been checked against what the built-in service
-actually offers. If it cannot enforce one of the others, that is a finding to
-write down here, not something to leave implied.
+| Claim | Configuration |
+| --- | --- |
+| The disk is encrypted | FileVault |
+| The screen locks when idle and needs a password | Password and Screen Unlock |
+| macOS updates install by a deadline | Software Update |
+| The firewall is on | Application Layer Firewall |
 
-The person is a local administrator of their own Mac (D43). So the baseline is
-what the organization can enforce and see, not a limit on what its owner can
-install — the same position `docs/software-policy.md` takes for engineers, for
-the same reason.
+The values — how many idle minutes, how many days before an update is forced
+— are in Apple Business and deliberately not copied here. A number written in
+two places is true in one of them.
+
+Things worth knowing about it:
+
+- **"All Users" means every Apple device a person enrols**, not only the Macs
+  the organization bought. If someone enrols their own iPhone or Mac with
+  their work account, the Blueprint follows them there. How much of the
+  baseline reaches a personally enrolled device has not been looked at;
+  Apple's guide says the firewall configuration, at least, does not.
+- **There is no Wi-Fi in it, on purpose.** A Mac has to be online to enrol, so
+  a Wi-Fi configuration cannot help the first boot, and afterwards people add
+  their own networks. It would also put a shared password in Apple Business
+  and on every Mac.
+- **The Blueprint could not be created without one.** With the "Blueprints for
+  user devices" template, the button to create the Blueprint stayed inactive
+  until a Wi-Fi network was filled in. It was created with one and the Wi-Fi
+  configuration was then removed by editing the Blueprint. If a second
+  Blueprint is ever needed, expect the same.
+- **A second Blueprint will conflict with this one** for anyone who is in
+  both, and Apple Business will ask which takes priority.
+
+The person is a local administrator of their own Mac (D43) — Setup Assistant
+creates the account that way. So the baseline is what the organization can
+enforce and see, not a limit on what its owner can install — the same position
+`docs/software-policy.md` takes for engineers, for the same reason.
 
 ## FileVault recovery keys
 
-**Decided, not built.**
+**FileVault is on. The escrow has not been tested**: no recovery key has yet
+been downloaded and decrypted. Until one has, treat the Macs as having no
+recovery path — an escrow nobody has opened is a belief, not a control.
 
 Apple Business holds each Mac's recovery key encrypted to a certificate the
-organization uploads. It never shows a key: an Organization Administrator
-downloads the encrypted key and decrypts it locally with the certificate's
-private key.
+organization uploads: PEM, with an RSA key of at least 2048 bits. It never
+shows a key. An Organization Administrator downloads the encrypted key and
+decrypts it locally with the certificate's private key.
 
 That private key is to the Macs what the administrator age key is to the NixOS
 laptops (D25): the one artifact held outside every system, which opens every
@@ -113,9 +169,27 @@ machine. It is kept the same way — offline, on removable media, never on a
 laptop's disk — and it has the same property that losing it loses the keys.
 Replacing the certificate does not re-encrypt keys escrowed under the old one.
 
-The certificate must be uploaded **before** the first Mac is enrolled.
+To read a Mac's recovery key:
+
+1. Devices > Inventory > the Mac > FileVault > **Download Key**. This gives
+   `FileVaultRecoveryKeysEncrypted.csv`.
+2. Copy that Mac's "Encrypted Recovery Key" cell into a file, and with the
+   private key to hand:
+
+       base64 -d key.txt | openssl smime -decrypt -inform der -inkey <private-key>.pem
+
+If Apple Business shows no key for a Mac — which is what happens when the Mac
+was encrypted before the FileVault configuration reached it — rotate it on the
+Mac and look again:
+
+    sudo fdesetup changerecovery -personal
+
+That is also how a key is rotated after it has been used or read.
 
 ## Reassigning a Mac
+
+**Not yet executed.** Lock and erase are offered for an enrolled Mac in Apple
+Business; neither has been used.
 
 1. Erase it — from the Mac, or from Apple Business. Not optional: the previous
    person's account and files are on it.
@@ -129,27 +203,33 @@ and goes to its owner afterwards.
 
 ## Offboarding
 
-`docs/access-control.md` has the full list; what differs for a Mac:
+**Not yet executed.** `docs/access-control.md` has the full list; what differs
+for a Mac:
 
 1. **Recover the device**, or failing that, lock or erase it from Apple
    Business. Unlike a NixOS laptop this is an act, not a request — it does not
    wait for the machine to pull anything. It does wait for the machine to be
    online.
 2. **Suspend the Google account.** The Managed Apple Account signs in through
-   it, so that stops both.
+   it, so that stops both. An Organization Administrator is the exception
+   again: their Apple account has its own password and is removed in Apple
+   Business.
 3. **Set `active = false`** in the inventory, by pull request, and keep the
    entry.
 4. **Erase the returned Mac** before it goes to anyone else.
 
 ## Describing this accurately
 
-Until the Blueprint exists and a Mac is enrolled under it, the accurate
-statement about the Macs is that they are organization-owned, registered in
-Apple Business, and that identity is federated. Encryption, screen locking and
-patching are not yet enforced on them. Do not describe them as though they
-are.
+What can be said today: the Macs are organization-owned and registered in
+Apple Business; one of the two is enrolled, and on it disk encryption, screen
+locking, the firewall and update deadlines are enforced by a baseline that
+applies to every person by default.
 
-Nothing collects compliance evidence from either half of the fleet yet (D17).
+What cannot: that the organization can recover an encrypted Mac — the escrow
+is untested — or that either remote lock or erase works, since neither has
+been used. `mba-wan` is not enrolled and none of this is true of it yet.
+
+Nothing collects compliance evidence from either half of the fleet (D17).
 Apple Business can show the state of a Mac; nobody has decided what is
 reviewed, how often, or where the result is kept.
 
