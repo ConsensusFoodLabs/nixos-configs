@@ -1800,6 +1800,20 @@ answer it. The cost is a configuration for `mba-wan` that exists and is used
 by nothing; existing is all it does, since nothing installs Nix on a Mac or
 applies a configuration to one except a person at its keyboard.
 
+**Determinate Nix, installed from Apple Business.** The interesting question
+is not whether Nix runs on a Mac but whether it can arrive on one without a
+person installing it, so the spike installs it the way a rollout would.
+Apple Business pushes signed packages; upstream Nix has none and Determinate
+Systems publishes one. The alternatives were a package of upstream Nix
+signed by us, which needs a signing identity and is ours to maintain, or the
+upstream script run as root from a Managed Background Task, which is an
+unattended download-and-execute that we would have to make repeatable.
+
+It costs three things. A vendor's build of Nix and its daemon run as root on
+the Mac, and the NixOS laptops run upstream. It reports telemetry to that
+vendor unless told not to. And nix-darwin cannot manage it, so
+`nix.enable = false` and the Mac's Nix settings are outside this repository.
+
 **The account name comes from `assignedTo`.** On NixOS the configuration
 creates the account, so the name is whatever the inventory says. On a Mac the
 person types it in Setup Assistant and nothing here can change it afterwards.
@@ -1821,8 +1835,11 @@ it would not be.
 **What the spike has to answer** before this is more than a spike:
 
 - Does it build and activate on current macOS, and survive a macOS update?
-- How Nix gets onto a Mac without a person typing: a package or background
-  task from Apple Business, which constrains which Nix installer it is.
+- Does Apple Business deliver the Determinate package as a plain package?
+  The vendor documents a script run from a self-service portal, not this.
+- Whether to turn its telemetry off, and how that is made to stick.
+- The first `darwin-rebuild switch` is still typed by a person. Removing
+  that means `main` applied as root with nobody watching.
 - What a failed or never-run `fleet-update` looks like from outside. Nothing
   reports it (D17), and unlike the baseline nothing enforces it.
 - `main` would then be applied as root on Macs as well as on NixOS laptops,

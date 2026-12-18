@@ -352,20 +352,41 @@ evaluate a Mac's configuration and cannot build it. Both Macs' configurations
 evaluate. Whether one builds and activates on macOS 27 is what the spike is
 for, and this section is a plan until it says otherwise.
 
-To put it on a Mac, in a terminal on that Mac:
+**Which Nix.** Determinate Nix, not upstream. The reason is delivery and
+nothing else: Apple Business pushes signed installer packages, upstream Nix
+publishes an install script, and Determinate Systems publishes a signed
+package of its own build of Nix. That build is based on upstream releases
+and its vendor describes it as fully compatible with them; whether this
+flake builds under it is part of what is being tried. What comes with it:
 
-1. Install Nix — upstream Nix, from the installer at nixos.org, which the
-   configuration assumes and then manages (`nix.enable` is left on).
-2. Build the Mac's system and switch to it. `<ref>` is
+- It runs its own daemon and owns `/etc/nix/nix.conf`, so the configuration
+  sets `nix.enable = false` and no `nix.*` option can be set from here.
+- It sends telemetry to its vendor by default — operating system and
+  hardware properties, language and timezone, by the vendor's account. It
+  can be turned off. Nothing here turns it off yet.
+- It is upgraded by `sudo determinate-nixd upgrade` or by installing a newer
+  package, not by anything in this repository.
+
+To put it on a Mac:
+
+1. Install Determinate Nix. The intent is a package in Apple Business, in a
+   Blueprint of its own assigned to that one Mac — not the baseline
+   Blueprint, which goes to everyone. Apple Business wants the package's
+   address, its SHA-256 and its identifier, `systems.determinate.Determinate`;
+   it is signed by Apple Developer team `X3JQ4VPJZ6`. Use the address of a
+   specific release, since the "stable" one changes under a recorded hash.
+   The vendor's own guide for device management describes a script run from
+   a self-service portal and does not say the bare package can be pushed, so
+   **this step in particular is untried**. The same package installs by hand.
+2. In a terminal on the Mac, build its system and switch to it. `<ref>` is
    `github:ConsensusFoodLabs/nixos-configs`, with `/<branch>` appended to try
    a branch:
 
-       nix --extra-experimental-features 'nix-command flakes' \
-         build '<ref>#darwinConfigurations.<hostname>.system'
+       nix build '<ref>#darwinConfigurations.<hostname>.system'
        sudo ./result/sw/bin/darwin-rebuild switch --flake '<ref>#<hostname>'
 
-   The first switch refuses to overwrite files the Nix installer left in
-   `/etc` and says which to rename; rename them and run it again.
+   If the first switch refuses to overwrite files already in `/etc`, it says
+   which to rename; rename them and run it again.
 3. Open a new terminal. `fleet-update` is now a command, and from here on it
    is how the Mac follows `main`, as on the NixOS laptops. It asks for the
    person's password, since they are an administrator of their own Mac.
@@ -379,6 +400,7 @@ is `mingaleg`, and the Mac is assigned to `oleg` — which is what `localUser`
 in the inventory is for. It is an exception to carry, not a second way of
 doing it.
 
-To take it off again: `sudo darwin-uninstaller`, then the Nix installer's own
-uninstall steps. Erasing the Mac, which is how one changes hands anyway,
+To take it off again: `sudo darwin-uninstaller`, then
+`sudo /nix/nix-installer uninstall`, and remove the package from the Mac's
+Blueprint or it comes back. Erasing the Mac, which is how one changes hands anyway,
 removes all of it.

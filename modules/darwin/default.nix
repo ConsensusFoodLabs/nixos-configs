@@ -40,8 +40,12 @@ let
   # install Xcode's tools.
   doUpdate = pkgs.writeShellApplication {
     name = "fleet-do-update";
-    runtimeInputs = [ pkgs.git config.nix.package ];
+    runtimeInputs = [ pkgs.git ];
     text = ''
+      # Nix itself is not ours to name by store path (see nix.enable below).
+      # This is where its installer links it.
+      export PATH="/nix/var/nix/profiles/default/bin:$PATH"
+
       # --refresh for the reason given in modules/fleet/fleet-update.nix: a
       # cached resolution of the branch would apply a stale revision and
       # report success.
@@ -94,7 +98,15 @@ in
   # deliberately not set.
   users.users.${account}.home = "/Users/${account}";
 
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  # Nix on a Mac is Determinate Nix, installed from Apple Business, because
+  # that is the Nix that comes as a signed package device management can
+  # push (D45). It runs its own daemon and owns /etc/nix/nix.conf, and
+  # nix-darwin must be told to keep its hands off both or the two fight.
+  #
+  # The consequence is that no nix.* option can be set here. Flakes are on by
+  # default in Determinate Nix, which is the only setting the NixOS side has
+  # that a Mac needs. Anything further goes in /etc/nix/nix.custom.conf.
+  nix.enable = false;
 
   # macOS's default shell. This is what puts the system profile on PATH in a
   # new terminal.
