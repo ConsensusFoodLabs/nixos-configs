@@ -114,11 +114,13 @@ can remove it from management.
 
 ## The baseline
 
-**Built, and checked on one Mac.**
+**Built, and reported in effect on one Mac.** Apple Business did not report
+it so at first, and an earlier version of this page claimed more than had
+been checked; both are described below.
 
 One Blueprint, assigned to the **All Users** group, so that it applies to a
 new person without anyone remembering to add them. It carries four
-configurations, and each was seen in effect on `mba-igor`:
+configurations making four claims:
 
 | Claim | Configuration |
 | --- | --- |
@@ -126,6 +128,36 @@ configurations, and each was seen in effect on `mba-igor`:
 | The screen locks when idle and needs a password | Password and Screen Unlock |
 | macOS updates install by a deadline | Software Update |
 | The firewall is on | Application Layer Firewall |
+
+Where each stands on `mba-igor`, the one Mac enrolled:
+
+- **Screen lock and update deadline: in effect.** The lock was seen on the
+  Mac. Apple Business showed macOS 27.2.1 pending with an enforcement date,
+  and the Mac is now on 27.2.1, ahead of that date.
+- **FileVault: on, by both accounts.** `fdesetup status` on the Mac says On,
+  and Apple Business reports it On. Whether Apple Business holds a recovery
+  key for it is a separate question, and open (see the next section).
+- **Firewall: reported On by Apple Business.** It has not been checked on
+  the Mac itself.
+
+**Apple Business reported FileVault and the firewall as Off at first**, and
+listed the Mac under "FileVault Turned Off" and "Firewall Turned Off", while
+both configurations were assigned, the Mac had been seen minutes earlier, and
+`fdesetup status` on it said On. A reboot and a recovery key rotation did
+not change it. Some time later, without any change to the Blueprint, both
+read On. In between, the Mac installed macOS 27.2.1 and restarted. Whether it
+was the update, the passage of time, or something else is not known.
+
+What to take from that when enrolling the next Mac: Apple Business's status
+for a new Mac can be wrong for a while, in the direction of understating.
+Check on the Mac (step 6 of enrolling), and look at Apple Business again a
+day later before treating an Off as a fault. Apple Business shows what is
+*assigned* to a Mac and nowhere shows what is *installed*, so it cannot be
+used to tell the two cases apart.
+
+An earlier version of this page said all four claims had been seen in effect
+on `mba-igor`. That was written from a general "all looks good", when only
+the screen lock and the update deadline had been checked.
 
 The values — how many idle minutes, how many days before an update is forced
 — are in Apple Business and deliberately not copied here. A number written in
@@ -157,9 +189,15 @@ enforce and see, not a limit on what its owner can install — the same position
 
 ## FileVault recovery keys
 
-**FileVault is on. The escrow has not been tested**: no recovery key has yet
-been downloaded and decrypted. Until one has, treat the Macs as having no
-recovery path — an escrow nobody has opened is a belief, not a control.
+**FileVault is on. The escrow is unconfirmed.** While Apple Business was
+reporting FileVault as Off for `mba-igor` it held no recovery key for it and
+offered none to download; rotating the key on the Mac did not change that.
+It now reports FileVault as On, and nobody has yet looked again for a key,
+let alone decrypted one. `/var/db/FileVaultPRK.dat` is present on the Mac,
+which is where macOS writes the recovery key encrypted to the organization's
+certificate, so the escrow setting did reach it. Until a key has been
+downloaded and decrypted, treat the Macs as having no recovery path — an
+escrow nobody has opened is a belief, not a control.
 
 Apple Business holds each Mac's recovery key encrypted to a certificate the
 organization uploads: PEM, with an RSA key of at least 2048 bits. It never
@@ -277,12 +315,13 @@ for a Mac:
 
 What can be said today: the Macs are organization-owned and registered in
 Apple Business; one of the two is enrolled, and on it disk encryption, screen
-locking, the firewall and update deadlines are enforced by a baseline that
-applies to every person by default.
+locking, the firewall and update deadlines are set by a baseline that applies
+to every person by default, and Apple Business reports each as in effect.
 
-What cannot: that the organization can recover an encrypted Mac — the escrow
-is untested — or that either remote lock or erase works, since neither has
-been used. `mba-wan` is not enrolled and none of this is true of it yet.
+What cannot: that the organization can recover an encrypted Mac — no recovery
+key has been downloaded and decrypted — or that either remote lock or erase
+works, since neither has been used. `mba-wan` is not enrolled and none of
+this is true of it yet.
 
 Nothing collects compliance evidence from either half of the fleet (D17).
 Apple Business can show the state of a Mac; nobody has decided what is
