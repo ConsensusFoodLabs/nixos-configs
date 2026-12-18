@@ -39,8 +39,9 @@ administrator — root on the NixOS laptops — and has no bearing on a Mac.
 
 Serial numbers do not go in the inventory, for the same reason as everywhere
 else (D13): this repository is public. Apple Business knows each Mac by its
-serial, the inventory knows it by hostname, and the private asset register is
-where the two are joined.
+serial and the inventory knows it by hostname. The two are joined in
+`fleet/secrets/<host>.yaml`, encrypted, because naming the Macs needs it
+(D44).
 
 Nothing evaluates `macs`, so nothing checks it. An `assignedTo` that names
 nobody is a typo that will sit there until someone reads it.
@@ -106,7 +107,9 @@ can remove it from management.
 
    Both enrolment lines should say yes, FileVault should be on, and the
    firewall enabled. Leave it idle and confirm it locks.
-7. Download and decrypt its recovery key (below), and record the Mac in the
+7. Record its serial and rebuild the names archive, so that it takes its
+   inventory hostname (below).
+8. Download and decrypt its recovery key (below), and record the Mac in the
    asset register.
 
 ## The baseline
@@ -186,6 +189,57 @@ Mac and look again:
 
 That is also how a key is rotated after it has been used or read.
 
+## Hostnames
+
+**Working on one Mac.** The archive was built, uploaded, and `mba-igor` took
+its name from it. `mba-wan` is in the table and has not been enrolled.
+
+macOS names a Mac after whoever set it up — `Olegs-MacBook-Air` — and Apple
+Business has no setting for the name. A script does it instead (D44): Apple
+Business delivers it as a Managed Background Task, it reads the Mac's serial,
+finds that serial in a table, and sets the name the inventory gives it.
+launchd runs it again, so a name changed by hand is put back.
+
+For a new Mac, after it is in `macs`:
+
+    nix run .#fleet-macnames -- add <hostname>     # asks for the serial
+    # commit fleet/secrets/<hostname>.yaml, open a PR
+
+    nix run .#fleet-macnames -- build              # needs .admin-key
+    # upload result-macnames.zip to Apple Business
+
+In Apple Business: Devices > Configurations > Managed Background Tasks.
+Upload the archive, give `fleet-macname` as the executable path, run it as a
+**system daemon**, on load and on an interval, and put the configuration in
+the baseline Blueprint. Replacing the archive later is the same screen.
+
+`build` prints a checksum. The same serials give the same bytes, so a
+checksum that has not changed means there is nothing new to upload.
+
+Seen to work, with a throwaway script that only wrote `id` to a log file:
+
+- a system daemon delivered this way runs as root (`uid=0`);
+- the executable path is the file's name at the top level of the archive.
+
+Not known yet:
+
+- whether replacing the archive re-runs the task on Macs that already have
+  it;
+- how often "on an interval" really is, and so how long a name changed by
+  hand survives.
+
+Anything new delivered this way should go out first as something that cannot
+do harm. It runs as root on every Mac the Blueprint reaches.
+
+The name is enforced only as far as the script keeps running. The person is a
+local administrator; they can rename the Mac and it will be renamed back, and
+whether they can stop the task has not been looked at. Apple Business
+identifies a Mac by its serial regardless, so nothing depends on the name
+being right.
+
+A Mac the table does not know — one enrolled before the archive was rebuilt,
+or someone's own device under the same Blueprint — is left alone.
+
 ## Reassigning a Mac
 
 **Not yet executed.** Lock and erase are offered for an enrolled Mac in Apple
@@ -194,7 +248,8 @@ Business; neither has been used.
 1. Erase it — from the Mac, or from Apple Business. Not optional: the previous
    person's account and files are on it.
 2. Pull request changing `assignedTo`, adding the new person to `people` if
-   they are not there.
+   they are not there. The hostname and the serial stay as they are, so the
+   names archive does not change.
 3. Enrol it as above. An erased Mac goes back through Setup Assistant and
    re-enrols on its own.
 

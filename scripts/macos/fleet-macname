@@ -1,0 +1,52 @@
+#!/bin/sh
+# Names this Mac after its entry in fleet/inventory.nix (D44).
+#
+# Runs ON A MAC, as root, started by launchd: Apple Business delivers it as a
+# Managed Background Task. It is not run by hand and not run on NixOS. What
+# is uploaded is not this file but the one `fleet-macnames build` makes from
+# it, with the table below filled in.
+#
+# macOS names a Mac after whoever set it up ("Olegs-MacBook-Air") and Apple
+# Business has no setting for the name. This puts the inventory's name there
+# and, because launchd runs it again, puts it back if it is changed.
+#
+# /bin/sh and the tools every Mac has. Nothing else is guaranteed to exist.
+
+set -eu
+
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+
+say() { logger -t fleet-macname "$*" 2>/dev/null || true; echo "fleet-macname: $*"; }
+
+serial=$(ioreg -rd1 -c IOPlatformExpertDevice |
+    awk -F'"' '/IOPlatformSerialNumber/ { print $4; exit }')
+if [ -z "$serial" ]; then
+    say "could not read this Mac's serial number"
+    exit 1
+fi
+
+# The table holds SHA-256 of each serial, not the serial: every Mac receives
+# the whole table, and this way none of them is handed a list of the others'.
+# It is obscurity, not secrecy — a serial is short enough to brute-force.
+digest=$(printf '%s' "$serial" | shasum -a 256 | awk '{ print $1 }')
+
+name=$(awk -v d="$digest" '$1 == d { print $2; exit }' <<'TABLE'
+@TABLE@
+TABLE
+)
+
+# Not an error. A Mac enrolled before the table was rebuilt, or someone's own
+# device under the same Blueprint, is simply not ours to name.
+if [ -z "$name" ]; then
+    say "this Mac is not in the table; leaving its name alone"
+    exit 0
+fi
+
+for key in ComputerName LocalHostName HostName; do
+    current=$(scutil --get "$key" 2>/dev/null || true)
+    if [ "$current" != "$name" ]; then
+        scutil --set "$key" "$name"
+        say "$key: '$current' -> '$name'"
+    fi
+done

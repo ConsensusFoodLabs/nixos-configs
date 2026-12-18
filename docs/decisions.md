@@ -1708,3 +1708,71 @@ tested. `docs/macos.md` marks each.
   move to a third-party service. The same question is open for the NixOS
   half (D17);
 - the built-in service turns out unable to enforce part of the baseline.
+
+## D44 — Macs are named by a script, and their serials are in `fleet/secrets/`
+
+*2026-12-18.*
+
+**Decided:** each Mac takes the hostname it has in the inventory. A script
+delivered by Apple Business as a Managed Background Task reads the Mac's
+serial number, looks it up in a table, and sets the name. The table is built
+here: `fleet-macnames add <host>` records a Mac's serial in
+`fleet/secrets/<host>.yaml`, encrypted like everything else there, and
+`fleet-macnames build` turns those into the archive that is uploaded.
+
+**Why at all.** macOS names a Mac after whoever set it up —
+`Olegs-MacBook-Air` — and Apple Business has no setting for it. A name like
+that is wrong the day the Mac is reassigned, and it is not the name the
+inventory, the asset register and anyone talking about the machine use.
+
+**Why a background task and not a package.** Apple Business has two ways to
+get a script onto a Mac. A package is fetched by the Mac from an `https` URL
+that must not ask for authentication, so the table would sit at a public
+link; it must be signed by an Apple Developer Program identity or by a
+self-made one the Macs are first told to trust, which expires yearly; and
+every field assumes an application. A Managed Background Task is an archive
+uploaded to Apple Business and run by launchd: nothing to host, and Apple's
+guide asks for no signature. It also runs again, so a name changed by hand is
+put back, which a package's one-shot install script would not do.
+
+**This amends D13.** D13 keeps serial numbers out of this repository, on the
+grounds that nothing here consumes one. Something now does. They are held
+the way the recovery keys are (D24): one file per machine, encrypted to the
+administrator recipients, refused by the pre-commit hook if it is not. The
+inventory itself still carries none. The NixOS laptops' serials are still
+not here, because nothing consumes those.
+
+A serial is a much smaller secret than what already sits beside it. The same
+administrator key opens every NixOS disk in the fleet.
+
+**Why the archive holds hashes.** Every Mac receives the whole table, so the
+table holds SHA-256 of each serial and the script hashes its own to look
+itself up. No Mac is handed a list of the others'. This is obscurity and is
+described as such in the script: an Apple serial is short enough to
+brute-force, and anyone who wanted the serial of a Mac they are holding can
+read it off the case.
+
+**Why the build is a script and not a flake output.** A flake build cannot
+read a decrypted secret, and should not be able to. So the archive is made
+the way `fleet-mksecrets` makes its files — a tool run by an administrator
+with their key present. What *is* a flake output is the Mac-side script,
+`packages.fleet-macname`: shellcheck runs over it there, and the tool ships
+that checked copy, not whatever is in a working tree.
+
+**What it costs.** Adding a Mac is no longer one pull request. It is a pull
+request, then a build, then an upload to Apple Business by hand. Nothing
+detects a forgotten upload except a Mac with the wrong name. `build` prints a
+checksum, and the same serials give the same bytes, so "is there anything new
+to upload" has an answer.
+
+**What cannot be tested here.** The script runs as root on macOS and the
+workstation is Linux. `tests/macnames.sh` runs the built script against
+stand-ins for `ioreg`, `shasum` and `scutil`, which covers its logic and
+nothing about launchd or Apple Business.
+
+**Status:** in use. Both Macs' serials are recorded, the archive built from
+them is uploaded, and `mba-igor` — the one Mac enrolled so far — took its
+name from it.
+
+**Revisit when:** the fleet moves to a third-party device management service.
+Most of them can set a device name directly, and this becomes a setting.

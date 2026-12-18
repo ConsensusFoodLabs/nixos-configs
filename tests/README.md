@@ -25,6 +25,13 @@ Then:
     sudo ./tests/recovery-rotation.sh
     sudo ./tests/key-wipe.sh
 
+One needs no root, and builds its own:
+
+    nix build .#fleet-macnames -o result-macnames-tool
+    nix build nixpkgs#age -o result-age
+    nix build nixpkgs#unzip -o result-unzip
+    ./tests/macnames.sh
+
 Every check prints `PASS` or `FAIL`; the exit status is non-zero if anything
 failed.
 
@@ -88,3 +95,26 @@ The one that matters is the second: a FAT partition that is neither labelled
 `FLEETKEY` nor holds a key file must be refused **even with `--yes`**, and the
 files on it must still be there afterwards. `--yes` is allowed to skip the
 question, not to widen what the tool will destroy.
+
+### `macnames.sh`
+
+That the script which names the Macs does what it should, as far as that can
+be known without a Mac (D44).
+
+The script runs as root on macOS, from launchd, on laptops nobody here is
+sitting at, and the workstation that builds it is Linux. This runs the built
+script against stand-ins for `ioreg`, `shasum` and `scutil` and checks that
+each Mac gets its own name, that a name changed by hand is put back, that a
+second run writes nothing, and that a Mac missing from the table is left
+alone without failing.
+
+It also covers the workstation half in a throwaway repository with its own
+age identity: serials are encrypted on the way in, the archive carries no
+serial in the clear, building twice gives the same bytes, and a Mac with no
+serial recorded is reported instead of being left out silently.
+
+It says nothing about launchd or Apple Business. Whether the task runs at
+all, and as whom, is only learned on a Mac.
+
+Run it whenever `scripts/fleet-macnames` or `scripts/macos/fleet-macname`
+changes.

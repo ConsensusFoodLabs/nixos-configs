@@ -1,0 +1,229 @@
+# Give the Macs their inventory hostnames (D44).
+#
+# Run on an administrator's workstation, from a checkout of this repository:
+#
+#     nix run .#fleet-macnames -- add mba-wan     # record a Mac's serial
+#     nix run .#fleet-macnames -- build           # make the archive to upload
+#
+# `add` writes fleet/secrets/<host>.yaml, holding that Mac's serial number
+# encrypted to the recipients in .sops.yaml. `build` decrypts every Mac's
+# serial and writes a zip for Apple Business: one script, carrying a table of
+# hashed serial -> hostname. Nothing reaches a Mac until that zip is uploaded
+# there by hand. See docs/macos.md.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'MSG'
+usage: fleet-macnames add <hostname> [--replace]
+       fleet-macnames build [-o FILE]
+
+  add     Record the serial number of a Mac that is in `macs` in
+          fleet/inventory.nix. The serial is read from standard input, so it
+          stays out of your shell history. --replace overwrites an existing
+          file, for a serial that was mistyped.
+
+  build   Write the archive to upload to Apple Business as a Managed
+          Background Task. Default output: result-macnames.zip, which is
+          gitignored. Needs your administrator key.
+
+Adding a Mac changes the archive. It names nothing until the new archive has
+been uploaded.
+MSG
+    exit 2
+}
+
+die() { echo "fleet-macnames: $*" >&2; exit 1; }
+
+(($#)) || usage
+cmd=$1
+shift
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+# Same convention as fleet-mksecrets: one path to the identity, whatever is
+# behind it, and an explicit SOPS_AGE_KEY_FILE still wins (D25).
+if [[ -z ${SOPS_AGE_KEY_FILE:-} && -e .admin-key ]]; then
+    export SOPS_AGE_KEY_FILE="$root/.admin-key"
+fi
+
+# The inventory decides which Macs exist (D43).
+macs_json=$(nix eval --json --impure \
+    --expr "builtins.attrNames ((import $root/fleet/inventory.nix).macs or { })")
+mapfile -t macs < <(jq -r '.[]' <<<"$macs_json")
+
+secret_file() { printf 'fleet/secrets/%s.yaml' "$1"; }
+
+add() {
+    local host="" replace=0
+    while (($#)); do
+        case "$1" in
+            --replace) replace=1 ;;
+            -*) echo "fleet-macnames: unknown option $1" >&2; usage ;;
+            *)
+                [[ -z $host ]] || { echo "fleet-macnames: one hostname at a time" >&2; usage; }
+                host=$1
+                ;;
+        esac
+        shift
+    done
+    [[ -n $host ]] || usage
+
+    printf '%s\n' "${macs[@]}" | grep -qxF "$host" ||
+        die "'$host' is not in macs in fleet/inventory.nix.
+Add it there first. Known: ${macs[*]:-none}"
+
+    local outfile
+    outfile=$(secret_file "$host")
+    if [[ -e $outfile ]] && ((!replace)); then
+        die "$outfile already exists. Pass --replace to overwrite it."
+    fi
+
+    local serial
+    if [[ -t 0 ]]; then
+        echo "Serial number of $host, from Apple Business > Devices > Inventory" >&2
+        echo "or from the box. It is not echoed anywhere and not printed back." >&2
+        read -r -p "serial: " serial
+    else
+        # No trailing newline is still a serial, and `read` reports it as a
+        # failure.
+        read -r serial || true
+    fi
+    serial=$(printf '%s' "$serial" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+    # Apple serials are 10 to 12 letters and digits. This is here to catch a
+    # paste of the wrong thing, not to validate against Apple.
+    [[ $serial =~ ^[A-Z0-9]{8,14}$ ]] ||
+        die "that does not look like a serial number (8 to 14 letters and digits)."
+
+    local tmp
+    tmp=$(mktemp)
+    # shellcheck disable=SC2064
+    trap "rm -f '$tmp'" EXIT
+
+    # --filename-override makes the .sops.yaml creation rule match, so this is
+    # encrypted to the right recipients without touching the disk in
+    # plaintext; written aside and moved, so a failure leaves nothing half
+    # made.
+    cat <<YAML | sops encrypt --filename-override "$outfile" /dev/stdin >"$tmp"
+# The serial number of $host, a Mac. Recorded $(date -u +%Y-%m-%dT%H:%M:%SZ).
+#
+# Encrypted at rest; see .sops.yaml for who can read it. This is the join
+# between the inventory's hostname and the machine Apple Business knows, and
+# it is here because \`fleet-macnames build\` needs it (D44).
+serial_number: "$serial"
+YAML
+
+    local verified
+    if [[ -e ${SOPS_AGE_KEY_FILE:-/nonexistent} ]]; then
+        if sops decrypt --input-type yaml --output-type json "$tmp" >/dev/null 2>&1; then
+            verified="verified: your key decrypts it"
+        else
+            die "YOUR key does not decrypt what was just built.
+Your public key is probably not among the recipients in .sops.yaml.
+Nothing was written."
+        fi
+    else
+        verified="NOT verified: no administrator key present, so the round trip was not
+tested. 'fleet-macnames build' will be the test."
+    fi
+
+    mkdir -p fleet/secrets
+    mv "$tmp" "$outfile"
+    chmod 0644 "$outfile"
+
+    echo "wrote $outfile"
+    echo "$verified"
+    echo
+    echo "Commit it and open a PR. The Mac is not renamed until you run"
+    echo "'fleet-macnames build' and upload the result to Apple Business."
+}
+
+build() {
+    local out="result-macnames.zip"
+    while (($#)); do
+        case "$1" in
+            -o)
+                (($# > 1)) || usage
+                out=$2
+                shift
+                ;;
+            *) echo "fleet-macnames: unknown argument $1" >&2; usage ;;
+        esac
+        shift
+    done
+
+    ((${#macs[@]})) || die "there are no Macs in fleet/inventory.nix."
+    [[ -e ${SOPS_AGE_KEY_FILE:-/nonexistent} ]] ||
+        die "no administrator key. Set SOPS_AGE_KEY_FILE, or link your identity in as .admin-key."
+
+    local work
+    work=$(mktemp -d)
+    # shellcheck disable=SC2064
+    trap "rm -rf '$work'" EXIT
+
+    local host file serial digest missing=() named=()
+    : >"$work/table"
+    for host in "${macs[@]}"; do
+        file=$(secret_file "$host")
+        if [[ ! -e $file ]]; then
+            missing+=("$host")
+            continue
+        fi
+        serial=$(sops decrypt --extract '["serial_number"]' "$file") ||
+            die "cannot decrypt $file."
+        [[ -n $serial ]] || die "$file has no serial_number."
+        digest=$(printf '%s' "$serial" | sha256sum | cut -d' ' -f1)
+        if grep -q "^$digest " "$work/table"; then
+            die "$host has the same serial number as $(grep "^$digest " "$work/table" | cut -d' ' -f2).
+One of the two files under fleet/secrets/ is wrong."
+        fi
+        printf '%s %s\n' "$digest" "$host" >>"$work/table"
+        named+=("$host")
+    done
+
+    ((${#named[@]})) || die "no Mac has a serial recorded. Run: fleet-macnames add <hostname>"
+
+    # Splice the table in where the script has its placeholder line.
+    mkdir "$work/zip"
+    awk -v table="$work/table" '
+        $0 == "@TABLE@" { while ((getline line < table) > 0) print line; next }
+        { print }
+    ' "$FLEET_MACNAME_SCRIPT" >"$work/zip/fleet-macname"
+    grep -q '@TABLE@' "$work/zip/fleet-macname" &&
+        die "the table was not substituted into the script; refusing to ship it."
+    chmod 0755 "$work/zip/fleet-macname"
+
+    # A fixed timestamp and no extra fields: the same serials give the same
+    # bytes, so the checksum below says whether there is anything new to
+    # upload.
+    touch -d '2020-01-01 00:00:00 UTC' "$work/zip/fleet-macname"
+    (cd "$work/zip" && TZ=UTC zip -q -X "$work/out.zip" fleet-macname)
+
+    mv "$work/out.zip" "$out"
+    chmod 0644 "$out"
+
+    echo "wrote $out"
+    echo "  names:  ${named[*]}"
+    echo "  sha256: $(sha256sum "$out" | cut -d' ' -f1)"
+    if ((${#missing[@]})); then
+        echo
+        echo "NOT in it — in the inventory, but no serial recorded:"
+        printf '  %s\n' "${missing[@]}"
+        echo "These Macs keep whatever name they have. fleet-macnames add <hostname>"
+    fi
+    cat <<MSG
+
+Upload it: Apple Business > Devices > Configurations > Managed Background
+Tasks. Executable path: fleet-macname. Run it as a system daemon. Then make
+sure the configuration is in the baseline Blueprint. docs/macos.md has the
+details, and says which of them have been seen to work.
+MSG
+}
+
+case "$cmd" in
+    add) add "$@" ;;
+    build) build "$@" ;;
+    -h | --help) usage ;;
+    *) echo "fleet-macnames: unknown command $cmd" >&2; usage ;;
+esac
