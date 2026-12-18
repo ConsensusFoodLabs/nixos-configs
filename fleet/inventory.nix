@@ -3,7 +3,8 @@
 # Plain data, no module logic. Everything derives from this file: accounts,
 # administrator rights, home-manager wiring, and which nixosConfigurations
 # exist at all (docs/decisions.md D3, D13). The exception is `macs` at the
-# bottom, which is a record and nothing else (D43).
+# bottom, which is a record first: Apple Business manages those machines, not
+# this repository (D43).
 #
 # Tight review applies here. In particular `admin` grants root: it is set in
 # this file, never in a developer's own file (D12).
@@ -59,16 +60,26 @@
     };
   };
 
-  # Macs, recorded here and configured elsewhere. Nothing in this repository
-  # reads this set: these machines are managed by Apple Business, and the
-  # entry exists so that "who holds which laptop" has one answer for the whole
-  # fleet rather than one per platform (D43, docs/macos.md).
+  # Macs, recorded here and managed elsewhere: by Apple Business, which is
+  # where their security baseline lives. The entry exists so that "who holds
+  # which laptop" has one answer for the whole fleet rather than one per
+  # platform (D43, docs/macos.md).
+  #
+  # Two things read this set. fleet-macnames takes the hostnames from it
+  # (D44). And each entry becomes a darwinConfiguration, which is a spike: it
+  # reaches a Mac only if someone installs Nix there and applies it by hand
+  # (D45).
   #
   # It is a separate set rather than a flag on `devices` so that nothing which
   # walks `devices` can mistake a Mac for a machine it should build, install
   # or mint disk credentials for.
   #
-  # hostname = { model; assignedTo; }
+  # hostname = { model; assignedTo; localUser ? assignedTo; }
+  #
+  # `localUser` is the short name of the person's account on the Mac. Leave it
+  # out: the account is to be created with the person's name from `people`,
+  # and then there is nothing to say. It exists for a Mac whose account was
+  # made under another name, since nothing here can rename one.
   macs = {
     # Named for where it is going. It is with oleg while the Mac setup is
     # tested, until about mid-January 2027, and is then erased and handed to
@@ -77,6 +88,9 @@
     "mba-igor" = {
       model = "macbook-air-13-m5";
       assignedTo = "oleg";
+      # The test account was created as `mingaleg` by mistake. Goes when the
+      # Mac is erased for Igor.
+      localUser = "mingaleg";
     };
 
     "mba-wan" = {

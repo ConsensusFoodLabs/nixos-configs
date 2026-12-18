@@ -1776,3 +1776,62 @@ name from it.
 
 **Revisit when:** the fleet moves to a third-party device management service.
 Most of them can set a device name directly, and this becomes a setting.
+
+## D45 — A nix-darwin spike on one Mac
+
+*2026-12-18.*
+
+**Decided:** try Nix on a Mac before deciding whether the Macs get it. Every
+entry in the inventory's `macs` becomes a `darwinConfiguration`, built by
+nix-darwin from `modules/darwin`, and it is applied by hand to `mba-igor`,
+the test Mac, and to no other. D43's "no Nix on the Macs, for now" stands for
+every Mac that someone depends on.
+
+**What it carries.** The shared home-manager layer the NixOS laptops get
+(`modules/home-common.nix`), a Mac addition that turns on zsh, and
+`fleet-update`. No security setting, and none may be added: the Mac baseline
+is Apple Business's (D43), because it has to hold where Nix is absent. A
+control that is true only while nix-darwin is active is not a control.
+
+**Why all of `macs` and not one hand-written configuration.** The question
+the spike is asking is whether the inventory can drive a Mac the way it
+drives a NixOS laptop. A configuration written for one machine would not
+answer it. The cost is a configuration for `mba-wan` that exists and is used
+by nothing; existing is all it does, since nothing installs Nix on a Mac or
+applies a configuration to one except a person at its keyboard.
+
+**The account name comes from `assignedTo`.** On NixOS the configuration
+creates the account, so the name is whatever the inventory says. On a Mac the
+person types it in Setup Assistant and nothing here can change it afterwards.
+The rule is therefore a procedure and not a mechanism: the account is created
+with the person's inventory name. `localUser` on a Mac's entry overrides it,
+and exists because `mba-igor`'s account was created as `mingaleg` while the
+Mac is assigned to `oleg`. It leaves with that account when the Mac is erased.
+
+**What it reads from `macs`.** D43 said nothing evaluates that set, and D44
+already made that untrue for hostnames. Now a mistake in it — a Mac assigned
+to someone not in `people` — fails evaluation, as it does for `devices`.
+
+**What cannot be tested here.** Everything past evaluation. The workstation
+is Linux and there is no macOS builder (D8), so a change to `modules/darwin`
+is merged having been evaluated and never built. On one test Mac with its
+administrator at the keyboard that is acceptable. For a Mac someone works on
+it would not be.
+
+**What the spike has to answer** before this is more than a spike:
+
+- Does it build and activate on current macOS, and survive a macOS update?
+- How Nix gets onto a Mac without a person typing: a package or background
+  task from Apple Business, which constrains which Nix installer it is.
+- What a failed or never-run `fleet-update` looks like from outside. Nothing
+  reports it (D17), and unlike the baseline nothing enforces it.
+- `main` would then be applied as root on Macs as well as on NixOS laptops,
+  which is one more reason for branch protection (D23).
+- Whether the business unit wants any of what it delivers.
+
+**Status:** written and evaluated. Not yet applied to `mba-igor`.
+
+**Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
+for Igor in mid-January 2027, whichever is first. At that point either the
+Macs get Nix and this entry is replaced by a real decision, or `modules/darwin`
+and the flake input are removed.
