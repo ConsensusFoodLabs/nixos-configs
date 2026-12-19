@@ -350,8 +350,10 @@ when someone installs Nix there and applies it, as below.
 **Applied once, on `mba-igor`, on 2026-12-19.** With Determinate Nix 3.25.0
 on macOS 27.2.1 the configuration built and switched, and in a new terminal
 the shared tools, `fleet-update` and the person's git identity were all
-there. That is one Mac, one day. Not yet seen: `fleet-update` itself, which
-follows `main`; a second switch; a macOS update with Nix installed.
+there. After the configuration was merged, `fleet-update` on the Mac fetched
+`main` and switched to it. That is one Mac, one day. Not yet seen:
+`fleet-update` picking up an actual change; a macOS update with Nix
+installed.
 
 The administrator workstation is Linux: it can evaluate a Mac's
 configuration and cannot build it. So a change to `modules/darwin` is first

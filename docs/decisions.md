@@ -1853,9 +1853,9 @@ it would not be.
   which is one more reason for branch protection (D23).
 - Whether the business unit wants any of what it delivers.
 
-**Status:** applied to `mba-igor` on 2026-12-19, from a branch, with Nix
-installed by hand after delivery from Apple Business failed. `fleet-update`
-has not been run there.
+**Status:** applied to `mba-igor` on 2026-12-19, with Nix installed by hand
+after delivery from Apple Business failed. The Mac follows `main` through
+`fleet-update`, which has been run there once.
 
 **Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
 for Igor in mid-January 2027, whichever is first. At that point either the
