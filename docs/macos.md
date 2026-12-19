@@ -351,9 +351,10 @@ when someone installs Nix there and applies it, as below.
 on macOS 27.2.1 the configuration built and switched, and in a new terminal
 the shared tools, `fleet-update` and the person's git identity were all
 there. After the configuration was merged, `fleet-update` on the Mac fetched
-`main` and switched to it. That is one Mac, one day. Not yet seen:
-`fleet-update` picking up an actual change; a macOS update with Nix
-installed.
+`main` and switched to it, and later delivered a real change: a fix to the
+shell setup, written and evaluated on Linux, first built on the Mac, and
+seen working there. That is one Mac, one day. Not yet seen: a macOS update
+with Nix installed.
 
 The administrator workstation is Linux: it can evaluate a Mac's
 configuration and cannot build it. So a change to `modules/darwin` is first

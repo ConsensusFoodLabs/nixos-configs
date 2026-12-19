@@ -1855,7 +1855,7 @@ it would not be.
 
 **Status:** applied to `mba-igor` on 2026-12-19, with Nix installed by hand
 after delivery from Apple Business failed. The Mac follows `main` through
-`fleet-update`, which has been run there once.
+`fleet-update`, which has delivered one change to it.
 
 **Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
 for Igor in mid-January 2027, whichever is first. At that point either the
