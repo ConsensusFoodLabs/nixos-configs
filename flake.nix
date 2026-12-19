@@ -13,9 +13,15 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Only darwinConfigurations uses this. A spike (D45).
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, disko, ... }@inputs:
+  outputs = { self, nixpkgs, home-manager, disko, nix-darwin, ... }@inputs:
     let
       inherit (nixpkgs) lib;
 
@@ -59,8 +65,24 @@
             }
           ];
         };
+
+      # One darwinConfiguration per Mac in the inventory. A spike (D45):
+      # existing here puts nothing on a Mac. A configuration reaches one only
+      # when someone installs Nix on it and runs darwin-rebuild, which has
+      # been done on one test machine.
+      mkMac = hostname: mac:
+        nix-darwin.lib.darwinSystem {
+          specialArgs = inputs // { inherit inventory hostname mac; };
+
+          modules = [
+            home-manager.darwinModules.home-manager
+            ./modules/darwin
+          ];
+        };
     in
     {
+      darwinConfigurations = lib.mapAttrs mkMac inventory.macs;
+
       nixosConfigurations = lib.mapAttrs mkDevice inventory.devices // {
         # One generic installer for the whole fleet: the machine's real
         # configuration is fetched during nixos-install, so nothing

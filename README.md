@@ -2,9 +2,10 @@
 
 Centralized NixOS configuration for Consensus Food Labs engineering laptops.
 
-The business unit's Macs are not configured from here — they are managed by
-Apple Business — but they are recorded in the same inventory. See
-[docs/macos.md](docs/macos.md).
+The business unit's Macs are not managed from here — Apple Business does
+that — but they are recorded in the same inventory. One of them also takes
+developer tooling from this flake through nix-darwin, as an experiment (D45).
+See [docs/macos.md](docs/macos.md).
 
 **Status: early.** The first machine (a ThinkPad X1 Carbon Gen 14) is being
 provisioned. Most of what is described in `docs/` is decided but not yet
@@ -47,8 +48,9 @@ devices.
     profiles/              which modules a class of machine gets (D41)
     modules/desktop/       the graphical session: i3, GNOME, audio, portals
     modules/fleet/         accounts, admin access, the fleet-* tools
+    modules/darwin/        tooling for a Mac via nix-darwin — a spike (D45)
     modules/hardware/      hardware that brings policy with it
-    modules/home-common.nix, modules/home-i3/
+    modules/home-common.nix, modules/home-i3/, modules/home-darwin.nix
                            home-manager layers (D38)
     modules/               other shared system modules
     users/<name>/          per-developer config (home-manager)

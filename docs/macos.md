@@ -32,7 +32,7 @@ are held to the same policy by different machinery:
 
 ## What is in the inventory
 
-    macs.<host> = { model; assignedTo; }
+    macs.<host> = { model; assignedTo; localUser ? assignedTo; }
 
 The person goes in `people` like anyone else. `admin` there means fleet
 administrator — root on the NixOS laptops — and has no bearing on a Mac.
@@ -43,8 +43,12 @@ serial and the inventory knows it by hostname. The two are joined in
 `fleet/secrets/<host>.yaml`, encrypted, because naming the Macs needs it
 (D44).
 
-Nothing evaluates `macs`, so nothing checks it. An `assignedTo` that names
-nobody is a typo that will sit there until someone reads it.
+`localUser` is the name of the account on the Mac, for the one Mac where it
+is not the person's inventory name. It matters only to the Nix spike (below).
+
+Each entry is evaluated as a nix-darwin configuration (D45), so an
+`assignedTo` that names nobody fails `nix eval` of that Mac — when someone
+runs it. Nothing runs it routinely.
 
 ## Identity
 
@@ -329,7 +333,100 @@ reviewed, how often, or where the result is kept.
 
 ## Nix on a Mac
 
-Not now (D43). It is possible — Nix installs on macOS, and nix-darwin would
-give these machines a configuration in this flake — and it would deliver
-tooling only. Nothing above could move to it: encryption, erase and enrolment
-are things only device management can do on a Mac.
+**A spike, on `mba-igor` only (D45).** Not decided for the Macs in general
+(D43), and nobody's Mac gets Nix as part of enrolment.
+
+What it is: every entry in `macs` is also a `darwinConfiguration` in this
+flake, built by nix-darwin from `modules/darwin`. It carries the same shared
+home-manager layer as the NixOS laptops, with the person's identity from the
+inventory, and a `fleet-update` command. It delivers tooling only. Nothing
+above can move to it: encryption, the screen lock, erase and enrolment are
+things only device management can do on a Mac, and they have to hold on a Mac
+where Nix was never installed or has been removed.
+
+A configuration existing in the flake puts nothing on a Mac. It reaches one
+when someone installs Nix there and applies it, as below.
+
+**Applied once, on `mba-igor`, on 2026-12-19.** With Determinate Nix 3.25.0
+on macOS 27.2.1 the configuration built and switched, and in a new terminal
+the shared tools, `fleet-update` and the person's git identity were all
+there. That is one Mac, one day. Not yet seen: `fleet-update` itself, which
+follows `main`; a second switch; a macOS update with Nix installed.
+
+The administrator workstation is Linux: it can evaluate a Mac's
+configuration and cannot build it. So a change to `modules/darwin` is first
+built on a Mac, by whoever applies it.
+
+**Which Nix.** Determinate Nix, not upstream. The reason is delivery and
+nothing else: Apple Business pushes signed installer packages, upstream Nix
+publishes an install script, and Determinate Systems publishes a signed
+package of its own build of Nix. That build is based on upstream releases
+and its vendor describes it as fully compatible with them; whether this
+flake builds under it is part of what is being tried. What comes with it:
+
+- It runs its own daemon and owns `/etc/nix/nix.conf`, so the configuration
+  sets `nix.enable = false` and no `nix.*` option can be set from here.
+- It sends telemetry to its vendor by default — operating system and
+  hardware properties, language and timezone, by the vendor's account. It
+  can be turned off. Nothing here turns it off yet.
+- It is upgraded by `sudo determinate-nixd upgrade` or by installing a newer
+  package, not by anything in this repository.
+
+To put it on a Mac:
+
+1. Install Determinate Nix, by hand: download the package for a specific
+   release from the vendor and open it. It is signed by Apple Developer team
+   `X3JQ4VPJZ6`.
+
+   **Pushing it from Apple Business was tried and does not work.** What was
+   done: the package was added under Devices > macOS Packages with its
+   address and SHA-256, and put in a Blueprint of its own — not the baseline
+   Blueprint, which goes to everyone — assigned to the *person*. A Mac that
+   someone has signed in to cannot be given a Blueprint directly; only a Mac
+   with no user can, and the Blueprint follows the person instead.
+
+   What happened: Apple Business delivered it within minutes and macOS ran
+   the installer, as root, with nobody at the keyboard. The installer then
+   failed replacing `/etc/fstab` with "Operation not permitted", and was not
+   retried. That is most likely macOS's own protection of system
+   administration files refusing a process that has not been granted access
+   to them, which an installer started by a person in a terminal gets by
+   being asked. This is consistent with the vendor documenting a script a
+   person runs, and no pushed package. It is not confirmed: nobody has read
+   the privacy log for the moment of the failure.
+
+   Two things to know about that failure. It leaves pieces behind — a "Nix
+   Store" volume, `/etc/nix`, an entry in `/etc/synthetic.conf` — and its
+   error handler files a bug report with the vendor, attaching files named
+   for the Mac's serial number and hostname.
+
+   Apple Business's package feature is also made for applications: it asks
+   for the bundle ID of the app a package installs, to report whether it is
+   installed. This package installs no app, so there is no right answer and
+   the reported status means nothing.
+2. In a terminal on the Mac, build its system and switch to it. `<ref>` is
+   `github:ConsensusFoodLabs/nixos-configs`, with `/<branch>` appended to try
+   a branch:
+
+       nix build '<ref>#darwinConfigurations.<hostname>.system'
+       sudo ./result/sw/bin/darwin-rebuild switch --flake '<ref>#<hostname>'
+
+   If the first switch refuses to overwrite files already in `/etc`, it says
+   which to rename; rename them and run it again.
+3. Open a new terminal. `fleet-update` is now a command, and from here on it
+   is how the Mac follows `main`, as on the NixOS laptops. It asks for the
+   person's password, since they are an administrator of their own Mac.
+
+**The account name.** The configuration is written for one account, and takes
+its name from `assignedTo`: a Mac assigned to `wan` expects `/Users/wan`.
+macOS asks the person to choose that name in Setup Assistant, and nothing
+here can create or rename the account. So a Mac that is to take Nix has its
+account created with the person's inventory name. `mba-igor`'s was not — it
+is `mingaleg`, and the Mac is assigned to `oleg` — which is what `localUser`
+in the inventory is for. It is an exception to carry, not a second way of
+doing it.
+
+To take it off again: `sudo darwin-uninstaller`, then
+`sudo /nix/nix-installer uninstall`, and remove the package from the Mac's
+Blueprint or it comes back. Erasing the Mac, which is how one changes hands anyway,
+removes all of it.
