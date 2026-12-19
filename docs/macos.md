@@ -394,8 +394,11 @@ To put it on a Mac:
    administration files refusing a process that has not been granted access
    to them, which an installer started by a person in a terminal gets by
    being asked. This is consistent with the vendor documenting a script a
-   person runs, and no pushed package. It is not confirmed: nobody has read
-   the privacy log for the moment of the failure.
+   person runs, and no pushed package. It is not confirmed. The Mac's log
+   was read a day later: macOS's sandbox daemon logged an error in the same
+   second as the failure, and the lines that would name the program refused
+   were no longer there. Confirming it means reproducing the failure with
+   the log being watched.
 
    Two things to know about that failure. It leaves pieces behind — a "Nix
    Store" volume, `/etc/nix`, an entry in `/etc/synthetic.conf` — and its
