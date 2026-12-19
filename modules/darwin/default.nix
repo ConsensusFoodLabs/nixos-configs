@@ -112,6 +112,13 @@ in
   # new terminal.
   programs.zsh.enable = true;
 
+  # zsh has a builtin called `log`, which shadows macOS's /usr/bin/log — the
+  # command for reading the system log. Apple's own /etc/zshrc disables the
+  # builtin for that reason; nix-darwin replaces that file and does not, so
+  # `log show ...` fails with "too many arguments". Found the first time
+  # someone tried to read a log on the test Mac.
+  programs.zsh.interactiveShellInit = "disable log";
+
   environment.systemPackages = [ fleetUpdate ];
 
   home-manager = {
