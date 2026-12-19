@@ -347,10 +347,15 @@ where Nix was never installed or has been removed.
 A configuration existing in the flake puts nothing on a Mac. It reaches one
 when someone installs Nix there and applies it, as below.
 
-**None of this has been run.** The administrator workstation is Linux: it can
-evaluate a Mac's configuration and cannot build it. Both Macs' configurations
-evaluate. Whether one builds and activates on macOS 27 is what the spike is
-for, and this section is a plan until it says otherwise.
+**Applied once, on `mba-igor`, on 2026-12-19.** With Determinate Nix 3.25.0
+on macOS 27.2.1 the configuration built and switched, and in a new terminal
+the shared tools, `fleet-update` and the person's git identity were all
+there. That is one Mac, one day. Not yet seen: `fleet-update` itself, which
+follows `main`; a second switch; a macOS update with Nix installed.
+
+The administrator workstation is Linux: it can evaluate a Mac's
+configuration and cannot build it. So a change to `modules/darwin` is first
+built on a Mac, by whoever applies it.
 
 **Which Nix.** Determinate Nix, not upstream. The reason is delivery and
 nothing else: Apple Business pushes signed installer packages, upstream Nix
@@ -369,15 +374,36 @@ flake builds under it is part of what is being tried. What comes with it:
 
 To put it on a Mac:
 
-1. Install Determinate Nix. The intent is a package in Apple Business, in a
-   Blueprint of its own assigned to that one Mac — not the baseline
-   Blueprint, which goes to everyone. Apple Business wants the package's
-   address, its SHA-256 and its identifier, `systems.determinate.Determinate`;
-   it is signed by Apple Developer team `X3JQ4VPJZ6`. Use the address of a
-   specific release, since the "stable" one changes under a recorded hash.
-   The vendor's own guide for device management describes a script run from
-   a self-service portal and does not say the bare package can be pushed, so
-   **this step in particular is untried**. The same package installs by hand.
+1. Install Determinate Nix, by hand: download the package for a specific
+   release from the vendor and open it. It is signed by Apple Developer team
+   `X3JQ4VPJZ6`.
+
+   **Pushing it from Apple Business was tried and does not work.** What was
+   done: the package was added under Devices > macOS Packages with its
+   address and SHA-256, and put in a Blueprint of its own — not the baseline
+   Blueprint, which goes to everyone — assigned to the *person*. A Mac that
+   someone has signed in to cannot be given a Blueprint directly; only a Mac
+   with no user can, and the Blueprint follows the person instead.
+
+   What happened: Apple Business delivered it within minutes and macOS ran
+   the installer, as root, with nobody at the keyboard. The installer then
+   failed replacing `/etc/fstab` with "Operation not permitted", and was not
+   retried. That is most likely macOS's own protection of system
+   administration files refusing a process that has not been granted access
+   to them, which an installer started by a person in a terminal gets by
+   being asked. This is consistent with the vendor documenting a script a
+   person runs, and no pushed package. It is not confirmed: nobody has read
+   the privacy log for the moment of the failure.
+
+   Two things to know about that failure. It leaves pieces behind — a "Nix
+   Store" volume, `/etc/nix`, an entry in `/etc/synthetic.conf` — and its
+   error handler files a bug report with the vendor, attaching files named
+   for the Mac's serial number and hostname.
+
+   Apple Business's package feature is also made for applications: it asks
+   for the bundle ID of the app a package installs, to report whether it is
+   installed. This package installs no app, so there is no right answer and
+   the reported status means nothing.
 2. In a terminal on the Mac, build its system and switch to it. `<ref>` is
    `github:ConsensusFoodLabs/nixos-configs`, with `/<branch>` appended to try
    a branch:

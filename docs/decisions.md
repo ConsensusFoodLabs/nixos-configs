@@ -1834,9 +1834,16 @@ it would not be.
 
 **What the spike has to answer** before this is more than a spike:
 
-- Does it build and activate on current macOS, and survive a macOS update?
-- Does Apple Business deliver the Determinate package as a plain package?
-  The vendor documents a script run from a self-service portal, not this.
+- ~~Does it build and activate on current macOS?~~ Yes, 2026-12-19:
+  Determinate Nix 3.25.0 on macOS 27.2.1, first attempt. Whether it survives
+  a macOS update is still open.
+- ~~Does Apple Business deliver the Determinate package as a plain
+  package?~~ Answered, 2026-12-19: it delivers it, and the installer then
+  fails unattended, unable to replace `/etc/fstab` (docs/macos.md). So Nix
+  does not arrive on a Mac without a person, by this route. What would make
+  it — granting the installer full disk access from device management, or
+  the vendor's supported script — has not been tried, and a background task
+  run as root would be expected to meet the same refusal.
 - Whether to turn its telemetry off, and how that is made to stick.
 - The first `darwin-rebuild switch` is still typed by a person. Removing
   that means `main` applied as root with nobody watching.
@@ -1846,7 +1853,9 @@ it would not be.
   which is one more reason for branch protection (D23).
 - Whether the business unit wants any of what it delivers.
 
-**Status:** written and evaluated. Not yet applied to `mba-igor`.
+**Status:** applied to `mba-igor` on 2026-12-19, from a branch, with Nix
+installed by hand after delivery from Apple Business failed. `fleet-update`
+has not been run there.
 
 **Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
 for Igor in mid-January 2027, whichever is first. At that point either the
