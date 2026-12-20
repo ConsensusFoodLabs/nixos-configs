@@ -409,10 +409,24 @@ To put it on a Mac:
    stops until `/var/db/fleet-nix-install-failed` is removed. It logs to
    `/var/log/fleet-nix-install.log`.
 
-   What is not known: whether it works on a Mac that has never had Nix,
-   whether it works with nobody logged in, and what a new release of the
-   installer or of macOS does to it. Moving to a new release means changing
-   the version and hash in the script and uploading the archive again.
+   On a Mac whose Nix it installed, the same script then does step 2 below,
+   once. **That part has not run on a Mac yet**; it was written on
+   2026-12-20 and tried only against stand-ins for the Mac's commands. It
+   builds and activates whatever `main` holds for the Mac at that moment,
+   as root, with nobody watching. It waits, trying again every interval,
+   until the Mac carries its inventory name, the account the configuration
+   is written for exists, and that person is logged in. If the switch
+   refuses to replace files in `/etc`, it renames the ones named, as a
+   person is told to, and tries once more. After one failed switch it stops
+   until `/var/db/fleet-nix-apply-failed` is removed. It never applies a
+   second time: following `main` afterwards is `fleet-update`, run by the
+   person.
+
+   What is not known: whether any of it works on a Mac that has never had
+   Nix, whether the install works with nobody logged in, and what a new
+   release of the installer or of macOS does to it.
+   Moving to a new release means changing the version and hash in the
+   script and uploading the archive again.
 
    **Pushing the package itself from Apple Business does not work.** What
    was done: the package was added under Devices > macOS Packages with its
@@ -478,7 +492,9 @@ To put it on a Mac:
    for the bundle ID of the app a package installs, to report whether it is
    installed. This package installs no app, so there is no right answer and
    the reported status means nothing.
-2. In a terminal on the Mac, build its system and switch to it. `<ref>` is
+2. Build the Mac's system and switch to it. Where Apple Business installed
+   Nix the task is meant to do this by itself, as above. By hand, in a
+   terminal on the Mac: `<ref>` is
    `github:ConsensusFoodLabs/nixos-configs`, with `/<branch>` appended to try
    a branch:
 
@@ -504,7 +520,8 @@ To take it off again: `sudo darwin-uninstaller`, then
 `sudo /nix/nix-installer uninstall`. The shell files home-manager put in the
 home directory are left pointing at a store that is gone, until a
 configuration is applied again or they are deleted. If Apple Business
-installed Nix, `/var/db/fleet-nix-installed` remains and stops it being
-installed again; remove that file, and Nix comes back within the interval
-for as long as the two configurations are assigned. Erasing the Mac, which
+installed Nix, `/var/db/fleet-nix-installed` and `/var/db/fleet-nix-applied`
+remain and stop it doing either again; remove both, and Nix and the
+configuration come back within the interval for as long as the two
+configurations are assigned. Erasing the Mac, which
 is how one changes hands anyway, removes all of it.

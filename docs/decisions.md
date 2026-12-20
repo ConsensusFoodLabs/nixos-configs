@@ -1848,7 +1848,12 @@ it would not be.
   repeatable by the pin; it is on `mba-igor` only.
 - Whether to turn its telemetry off, and how that is made to stick.
 - The first `darwin-rebuild switch` is still typed by a person. Removing
-  that means `main` applied as root with nobody watching.
+  that means `main` applied as root with nobody watching. Chosen,
+  2026-12-20, for the first switch only: the task that installs Nix applies
+  the Mac's configuration once and never again, so what runs unwatched is
+  one build of `main` per Mac, and following `main` stays a command the
+  person runs. Written and not yet run on a Mac; `mba-igor` is to be erased
+  and enrolled again to try it from nothing.
 - What a failed or never-run `fleet-update` looks like from outside. Nothing
   reports it (D17), and unlike the baseline nothing enforces it.
 - `main` would then be applied as root on Macs as well as on NixOS laptops,

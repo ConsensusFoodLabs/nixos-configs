@@ -1,12 +1,17 @@
 #!/bin/sh
-# fleet-nix-install: install Determinate Nix on a Mac with nobody at the
-# keyboard.
+# fleet-nix-install: install Determinate Nix on a Mac and apply the Mac's
+# configuration from this repository, once, with nobody at the keyboard.
 #
 # AN EXPERIMENT (docs/macos.md, "Nix on a Mac"; D45). Not delivered to any Mac
 # someone depends on.
 #
 # Runs on the Mac, as root, from launchd, delivered by Apple Business as a
 # Managed Background Task. Nothing in this repository executes it.
+#
+# It does two things, each once, and each stops for good after one failure
+# until someone has looked.
+#
+# 1. Installs Nix.
 #
 # Why this exists instead of pushing the package: the installer has to write
 # /etc/fstab, which macOS guards with its privacy controls, and it judges the
@@ -25,12 +30,26 @@
 # install fails halfway and leaves a volume behind, so there is no point
 # starting.
 #
+# 2. Applies the configuration `main` has for this Mac, on a Mac whose Nix it
+# installed.
+#
+# That is the first `darwin-rebuild switch`, which a person otherwise types.
+# It builds and activates whatever `main` holds at that moment, as root.
+# After it the Mac has `fleet-update`, and following `main` from then on is
+# the person's to run, as on the NixOS laptops. This script never applies a
+# second time.
+#
+# It waits, trying again each interval, for the three things the switch
+# needs: the Mac to carry its inventory name (the fleet-macname task sets
+# it), the account the configuration is written for to exist, and that
+# person to be logged in.
+#
 # launchd runs this again on an interval. Running the vendor's postinstall on
-# a Mac that already has Nix would uninstall and reinstall it, so most of this
+# a Mac that already has Nix would uninstall and reinstall it, so much of this
 # script is about being sure there is nothing to do.
 #
-# To move to a new version: change `version` and `sha256` together. The
-# profile does not change, as long as Determinate signs as the same team.
+# To move to a new version of Nix: change `version` and `sha256` together.
+# The profile does not change, as long as Determinate signs as the same team.
 
 set -eu
 
@@ -53,22 +72,31 @@ grant='com.consensusfoods.fleet.nix-installer-full-disk-access'
 # the other must follow.
 stage=/var/db/fleet-nix-install
 
+# Where a Mac's configuration comes from: darwinConfigurations.<hostname>.
+flake='github:ConsensusFoodLabs/nixos-configs'
+
 log=/var/log/fleet-nix-install.log
 marker=/var/db/fleet-nix-installed
 failed=/var/db/fleet-nix-install-failed
+applied=/var/db/fleet-nix-applied
+apply_failed=/var/db/fleet-nix-apply-failed
 lock=/var/run/fleet-nix-install.lock
 
 say() {
     printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >> "$log"
 }
 
-# Installed by this script before.
-[ -e "$marker" ] && exit 0
+# Both done before.
+[ -e "$applied" ] && exit 0
 
 # Tried before and failed. Not retried until someone has looked and removed
-# this file: each attempt leaves pieces behind and files a report with the
-# vendor, and launchd would otherwise repeat it on every interval.
-[ -e "$failed" ] && exit 0
+# the file: a failed install leaves pieces behind and files a report with
+# the vendor, a failed switch may have changed half the system, and launchd
+# would otherwise repeat either on every interval.
+[ -e "$apply_failed" ] && exit 0
+if [ ! -e "$marker" ] && [ -e "$failed" ]; then
+    exit 0
+fi
 
 # One at a time: an install outlasts the interval.
 if ! mkdir "$lock" 2>/dev/null; then
@@ -85,107 +113,224 @@ trap cleanup EXIT
 
 say "started as uid $(id -u)"
 
-# Installed some other way, by hand for instance. The receipt is on the Nix
-# volume, and at boot that volume may not be mounted yet when this runs, so
-# when the volume exists give it time before concluding anything.
-if diskutil info 'Nix Store' >/dev/null 2>&1; then
-    tries=0
-    while [ ! -e /nix/receipt.json ] && [ "$tries" -lt 24 ]; do
-        sleep 5
-        tries=$((tries + 1))
-    done
+# --- 1. Nix ---------------------------------------------------------------
+
+if [ ! -e "$marker" ]; then
+    # Installed some other way, by hand for instance. The receipt is on the Nix
+    # volume, and at boot that volume may not be mounted yet when this runs, so
+    # when the volume exists give it time before concluding anything.
+    if diskutil info 'Nix Store' >/dev/null 2>&1; then
+        tries=0
+        while [ ! -e /nix/receipt.json ] && [ "$tries" -lt 24 ]; do
+            sleep 5
+            tries=$((tries + 1))
+        done
+    fi
+    if [ -e /nix/receipt.json ]; then
+        say "Nix is already installed, not by this script; recording that and leaving the Mac alone"
+        : > "$marker"
+        : > "$applied"
+        exit 0
+    fi
+
+    # Fetch and unpack the package, unless $stage already holds this version.
+    # Failing here changes nothing on the Mac, so it is tried again next time.
+    staged() {
+        [ "$(cat "$stage/sha256" 2>/dev/null)" = "$sha256" ] || return 1
+        for f in nix-installer determinate-nixd postinstall version; do
+            [ -e "$stage/$f" ] || return 1
+        done
+    }
+
+    if ! staged; then
+        work=$(mktemp -d /var/db/fleet-nix-install.XXXXXX)
+        say "downloading Determinate Nix $version"
+        if ! curl --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            --max-time 900 --output "$work/pkg" "$url" >> "$log" 2>&1; then
+            say "the download failed; will try again"
+            exit 0
+        fi
+        got=$(shasum -a 256 "$work/pkg" | cut -d' ' -f1)
+        if [ "$got" != "$sha256" ]; then
+            say "the download is not the pinned package (sha256 $got); not using it"
+            exit 0
+        fi
+
+        # The files wanted are the package's scripts. `pkgutil` unpacks those
+        # into a folder; should it leave them archived, unpack that by hand.
+        if ! pkgutil --expand-full "$work/pkg" "$work/x" >> "$log" 2>&1; then
+            say "could not unpack the package; will try again"
+            exit 0
+        fi
+        found=$(find "$work/x" -type f -name nix-installer | head -n 1)
+        if [ -z "$found" ]; then
+            scripts=$(find "$work/x" -type f -name Scripts | head -n 1)
+            if [ -n "$scripts" ]; then
+                mkdir "$work/s"
+                (cd "$work/s" && gzip -dc "$scripts" | cpio -idm) >> "$log" 2>&1 || true
+                found=$(find "$work/s" -type f -name nix-installer | head -n 1)
+            fi
+        fi
+        if [ -z "$found" ]; then
+            say "no nix-installer in the package; will try again"
+            exit 0
+        fi
+        from=$(dirname "$found")
+
+        mkdir "$work/stage"
+        for f in nix-installer determinate-nixd postinstall version; do
+            if [ ! -e "$from/$f" ]; then
+                say "no $f in the package; will try again"
+                exit 0
+            fi
+            cp "$from/$f" "$work/stage/$f"
+        done
+        printf '%s\n' "$sha256" > "$work/stage/sha256"
+        chown -R root:wheel "$work/stage"
+        chmod 755 "$work/stage" "$work/stage/nix-installer" \
+            "$work/stage/determinate-nixd" "$work/stage/postinstall"
+        chmod 644 "$work/stage/version" "$work/stage/sha256"
+
+        rm -rf "$stage"
+        mv "$work/stage" "$stage"
+        say "unpacked to $stage"
+    fi
+
+    # For the record: what macOS makes of the binary the grant is for.
+    codesign --verify --verbose=2 "$stage/nix-installer" >> "$log" 2>&1 ||
+        say "codesign does not accept $stage/nix-installer"
+
+    # No grant, no attempt.
+    if ! profiles list 2>/dev/null | grep -q "$grant"; then
+        say "the Full Disk Access profile ($grant) is not installed; not installing"
+        exit 0
+    fi
+
+    say "installing Determinate Nix $(cat "$stage/version")"
+
+    # The vendor's script, as the package would run it: it expects to be started
+    # in the folder holding its files. It reports to the vendor when it finishes,
+    # as the package does, and that report includes this Mac's serial number and
+    # hostname.
+    cd "$stage"
+    if ./postinstall >> "$log" 2>&1; then
+        : > "$marker"
+        say "installed"
+    else
+        say "the install failed with status $?; see above. Not retrying until $failed is removed"
+        : > "$failed"
+        exit 0
+    fi
+    cd /
 fi
-if [ -e /nix/receipt.json ]; then
-    say "Nix is already installed; recording that and stopping"
-    : > "$marker"
+
+# --- 2. The first switch -------------------------------------------------
+
+PATH=/nix/var/nix/profiles/default/bin:$PATH
+# As darwin-rebuild does: go through the daemon even as root, so that its
+# certificates and settings apply.
+NIX_REMOTE=daemon
+export NIX_REMOTE
+
+# After a restart the Nix volume can be mounted later than this runs.
+if ! command -v nix >/dev/null 2>&1; then
+    say "Nix is installed but not there yet; will try again"
     exit 0
 fi
 
-# Fetch and unpack the package, unless $stage already holds this version.
-# Failing here changes nothing on the Mac, so it is tried again next time.
-staged() {
-    [ "$(cat "$stage/sha256" 2>/dev/null)" = "$sha256" ] || return 1
-    for f in nix-installer determinate-nixd postinstall version; do
-        [ -e "$stage/$f" ] || return 1
+# A configuration was applied some other way, by hand for instance.
+if [ -e /nix/var/nix/profiles/system ] || [ -e /run/current-system ]; then
+    say "a configuration is already applied; recording that and stopping"
+    : > "$applied"
+    exit 0
+fi
+
+# The configuration is chosen by the Mac's name. Until fleet-macname has run
+# the name is macOS's own ("Olegs-MacBook-Air"), which is no inventory name.
+host=$(scutil --get LocalHostName 2>/dev/null || true)
+case $host in
+    '' | *[!a-z0-9-]*)
+        say "this Mac is called '$host', which is not an inventory name; will try again"
+        exit 0
+        ;;
+esac
+
+# Which account the configuration is written for, and where its home is.
+# Failing here is the network, or a Mac that `main` has no configuration for.
+# shellcheck disable=SC2016
+if ! who=$(nix --extra-experimental-features 'nix-command flakes' eval --raw --refresh \
+    "$flake#darwinConfigurations.$host.config.system" \
+    --apply 's: "${s.primaryUser}:${s.primaryUserHome}"' 2>> "$log"); then
+    say "could not read a configuration for '$host' from $flake; will try again"
+    exit 0
+fi
+account=${who%%:*}
+home=${who#*:}
+
+# Nothing here can create the account: the person does, in Setup Assistant.
+if ! id -u "$account" >/dev/null 2>&1 || [ ! -d "$home" ]; then
+    say "the account '$account' ($home) does not exist yet; will try again"
+    exit 0
+fi
+
+# Part of the switch runs as that person, in their session.
+if [ "$(stat -f %Su /dev/console)" != "$account" ]; then
+    say "'$account' is not logged in; will try again"
+    exit 0
+fi
+
+say "building the configuration for '$host'"
+if ! system=$(nix --extra-experimental-features 'nix-command flakes' build --no-link \
+    --print-out-paths "$flake#darwinConfigurations.$host.system" 2>> "$log"); then
+    say "the build failed; see above. Will try again"
+    exit 0
+fi
+
+# What a person is told to do when the switch refuses to replace files in
+# /etc that it does not recognise: set them aside under the name it asks for.
+# Only the files it names, and never over a file set aside before.
+set_aside() {
+    names=$(grep '^  /etc/' "$1" | sed 's/^  //') || return 1
+    [ -n "$names" ] || return 1
+    for f in $names; do
+        case $f in
+            */../* | */..) return 1 ;;
+        esac
+        if [ ! -f "$f" ] || [ -e "$f.before-nix-darwin" ]; then
+            say "cannot set $f aside"
+            return 1
+        fi
+    done
+    for f in $names; do
+        mv "$f" "$f.before-nix-darwin"
+        say "set $f aside as $f.before-nix-darwin"
     done
 }
 
-if ! staged; then
+switch() {
+    "$system/sw/bin/darwin-rebuild" switch --flake "$flake#$host" > "$work/switch" 2>&1
+}
+
+if [ -z "$work" ]; then
     work=$(mktemp -d /var/db/fleet-nix-install.XXXXXX)
-    say "downloading Determinate Nix $version"
-    if ! curl --fail --silent --show-error --location \
-        --proto '=https' --proto-redir '=https' --tlsv1.2 \
-        --max-time 900 --output "$work/pkg" "$url" >> "$log" 2>&1; then
-        say "the download failed; will try again"
-        exit 0
-    fi
-    got=$(shasum -a 256 "$work/pkg" | cut -d' ' -f1)
-    if [ "$got" != "$sha256" ]; then
-        say "the download is not the pinned package (sha256 $got); not using it"
-        exit 0
-    fi
-
-    # The files wanted are the package's scripts. `pkgutil` unpacks those
-    # into a folder; should it leave them archived, unpack that by hand.
-    if ! pkgutil --expand-full "$work/pkg" "$work/x" >> "$log" 2>&1; then
-        say "could not unpack the package; will try again"
-        exit 0
-    fi
-    found=$(find "$work/x" -type f -name nix-installer | head -n 1)
-    if [ -z "$found" ]; then
-        scripts=$(find "$work/x" -type f -name Scripts | head -n 1)
-        if [ -n "$scripts" ]; then
-            mkdir "$work/s"
-            (cd "$work/s" && gzip -dc "$scripts" | cpio -idm) >> "$log" 2>&1 || true
-            found=$(find "$work/s" -type f -name nix-installer | head -n 1)
-        fi
-    fi
-    if [ -z "$found" ]; then
-        say "no nix-installer in the package; will try again"
-        exit 0
-    fi
-    from=$(dirname "$found")
-
-    mkdir "$work/stage"
-    for f in nix-installer determinate-nixd postinstall version; do
-        if [ ! -e "$from/$f" ]; then
-            say "no $f in the package; will try again"
-            exit 0
-        fi
-        cp "$from/$f" "$work/stage/$f"
-    done
-    printf '%s\n' "$sha256" > "$work/stage/sha256"
-    chown -R root:wheel "$work/stage"
-    chmod 755 "$work/stage" "$work/stage/nix-installer" \
-        "$work/stage/determinate-nixd" "$work/stage/postinstall"
-    chmod 644 "$work/stage/version" "$work/stage/sha256"
-
-    rm -rf "$stage"
-    mv "$work/stage" "$stage"
-    say "unpacked to $stage"
+fi
+say "switching to it"
+status=0
+switch || status=$?
+cat "$work/switch" >> "$log"
+if [ "$status" -ne 0 ] && grep -q 'Unexpected files in /etc' "$work/switch" &&
+    set_aside "$work/switch"; then
+    say "switching again"
+    status=0
+    switch || status=$?
+    cat "$work/switch" >> "$log"
 fi
 
-# For the record: what macOS makes of the binary the grant is for.
-codesign --verify --verbose=2 "$stage/nix-installer" >> "$log" 2>&1 ||
-    say "codesign does not accept $stage/nix-installer"
-
-# No grant, no attempt.
-if ! profiles list 2>/dev/null | grep -q "$grant"; then
-    say "the Full Disk Access profile ($grant) is not installed; not installing"
-    exit 0
-fi
-
-say "installing Determinate Nix $(cat "$stage/version")"
-
-# The vendor's script, as the package would run it: it expects to be started
-# in the folder holding its files. It reports to the vendor when it finishes,
-# as the package does, and that report includes this Mac's serial number and
-# hostname.
-cd "$stage"
-if ./postinstall >> "$log" 2>&1; then
-    : > "$marker"
-    say "installed"
+if [ "$status" -eq 0 ]; then
+    : > "$applied"
+    say "applied; fleet-update is how this Mac follows main from here"
 else
-    say "the install failed with status $?; see above. Not retrying until $failed is removed"
-    : > "$failed"
+    say "the switch failed with status $status; see above. Not retrying until $apply_failed is removed"
+    : > "$apply_failed"
 fi
