@@ -1875,3 +1875,65 @@ Nix and the configuration (docs/macos.md).
 for Igor in mid-January 2027, whichever is first. At that point either the
 Macs get Nix and this entry is replaced by a real decision, or `modules/darwin`
 and the flake input are removed.
+
+## D46 — Macs get the shared `admin` account too
+
+Every Mac with its nix-darwin configuration applied has an `admin` account,
+opened by the SSH keys of every active administrator in the inventory and by
+nothing else, with `sudo` that asks for nothing (`modules/darwin/admin.nix`).
+Remote Login is turned on for it, with passwords refused and no other account
+allowed in.
+
+**Why:** the reason D32 gives, which did not stop being true at the Macs. The
+spike so far has been run by asking the person at the Mac to paste a log. Apple
+Business can lock a Mac, erase it and put a file on it; it cannot look at
+one.
+
+**This changes D43**, which said `admin` in the inventory means root on the
+NixOS laptops and nothing on a Mac. It now means root on a Mac as well. It is
+still not set for someone because they have a Mac, and the person is still a
+local administrator of their own.
+
+**It rests on the spike (D45).** The account exists because nix-darwin made
+it, on a Mac that has Nix. If the spike ends with Nix off the Macs, this goes
+with it, and reaching a Mac needs another answer. It is not a control and
+must not be described as one: it gives administrators access, and a Mac
+without it is no less compliant.
+
+**Where it differs from D32, and why.**
+
+- *No password, where the NixOS account has a provisioned one.* There is no
+  per-Mac secret to derive it from (D24 is NixOS machinery), and a console
+  login for `admin` is not needed on a machine Apple Business can erase.
+  nix-darwin creates the account with `sysadminctl`, and what password that
+  leaves it with is not documented by anyone, Apple included. So the module
+  strips the account to the shape of macOS's own role accounts and then
+  looks; the sudo rule is written only if the account is seen to have no
+  password, and is removed if it is ever seen to have one.
+- *The sudo rule is written after the switch, by the module's own script.*
+  An option that puts a file in `/etc/sudoers.d` would fail the unattended
+  first switch outright, which is why D45's switch writes nothing there.
+  This write is allowed to be refused: the switch still succeeds, `admin`
+  has no root, and the next `fleet-update` from a terminal tries again.
+- *Only `admin` may use SSH.* On NixOS the owner could add a key of their
+  own. On a Mac the person's account and password are theirs and macOS's,
+  and opening a second way into it was not what was asked for.
+
+**What it costs.** D32's list, unchanged: the service listens wherever the
+laptop is, and the key alone is root. Added here: it is root on the laptops
+of people who are not engineers and did not have an administrator able to
+read their machine before. That is worth saying to them.
+
+**Rejected: the key opens the person's own account.** Simpler, and no
+account to create. But an administrator would then act as that person, and
+would still not be root without their password.
+
+**Rejected: root over SSH with a key.** No account and no sudo rule, so
+nothing for the unattended switch to be refused. Every baseline that has an
+opinion wants `PermitRootLogin no`, and the NixOS laptops have it.
+
+**Status:** written and evaluated, 2026-12-20. Not built, and not run on any
+Mac.
+
+**Revisit when:** it has been tried on `mba-igor`; and again with D32, when
+there is a VPN to bind sshd to.

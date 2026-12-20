@@ -39,6 +39,10 @@ let
         "${remote}: %h/cfoods/mnt/${dir}"
         "--vfs-cache-mode writes"
         "--vfs-cache-max-size 1G"
+        # rclone shows every file as 0644 otherwise, and ssh refuses a
+        # private key that anyone else could read — even here, where no
+        # other user can reach the mount at all.
+        "--file-perms 0600"
       ];
       ExecStop = "${pkgs.fuse3}/bin/fusermount3 -u %h/cfoods/mnt/${dir}";
       Restart = "on-failure";

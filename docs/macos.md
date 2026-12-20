@@ -567,3 +567,62 @@ remain and stop it doing either again; remove both, and Nix and the
 configuration come back within the interval for as long as the two
 configurations are assigned. Erasing the Mac, which
 is how one changes hands anyway, removes all of it.
+
+## Reaching a Mac as an administrator
+
+**Not yet executed.** Written before any of it had run on a Mac; what is
+marked unknown below is unknown.
+
+A Mac with its configuration applied (above) has an `admin` account that the
+SSH keys of every active administrator in the inventory open (D46). It is the
+Mac half of the one on the NixOS laptops (D32), and the keys are the same
+list. From a machine on the same network:
+
+    ssh -i <private key> admin@<hostname>.local
+
+What it is:
+
+- **A hidden account with no password.** It does not appear at the login
+  window and cannot be logged into there, or with `su`. The only way in is
+  an administrator's key.
+- **Root.** `sudo` as `admin` asks for nothing, so the key is root on the
+  Mac, as it is on a NixOS laptop.
+- **The only account SSH accepts.** Remote Login is switched on for the Mac,
+  with passwords refused and no account but `admin` allowed. A person cannot
+  SSH into their own Mac, with a password or a key of their own.
+- **There only while the configuration is.** A Mac with no Nix, or one that
+  has not yet applied its configuration, has no such account and cannot be
+  reached this way. Lock and erase from Apple Business do not depend on it.
+
+What it costs is what D32 says of the NixOS laptops: a listening service on
+a laptop that travels, bounded by there being no password to guess; and one
+key file that is root on every machine.
+
+What the administrator sees there is everything. Root on someone's Mac reads
+their files, and macOS's privacy prompts are the only thing in the way of
+some of them over SSH. This is the same position as on a NixOS laptop, and
+it is new for the people with Macs.
+
+What is not known, all of it:
+
+- Whether the firewall the baseline turns on lets SSH in.
+- Whether a key opens an account that has no password, on this macOS.
+- Whether `fleet-update` can create the account and write its sudo rule. The
+  rule is a file in `/etc/sudoers.d`, which macOS guards (see the first
+  switch, above).
+- What the unattended first switch does with it. The expectation is that
+  the account and Remote Login arrive and the sudo rule is refused, leaving
+  `admin` without root until the person next runs `fleet-update`, which says
+  so in its output. If creating the account is refused instead, that switch
+  fails and stops, as any failed first switch does.
+- Whether macOS's own updates leave Remote Login on.
+
+To check it on a Mac, after `fleet-update` there and from another machine:
+
+    ssh -i <private key> admin@<hostname>.local 'id; sudo -n true && echo root'
+
+and on the Mac itself, that the account takes no password: `su admin`, with
+an empty password and with a wrong one, should both be refused.
+
+Removing an administrator's key from the inventory closes a Mac to them only
+when that Mac next runs `fleet-update`, as on the NixOS laptops.

@@ -14,8 +14,8 @@
 #
 # sshKeys are PUBLIC keys. Public keys are not secret and belong in a public
 # repository; they are what lets an administrator reach the shared `admin`
-# account on any machine (D32). The matching private keys are held by each
-# administrator and exist nowhere here.
+# account on any machine, NixOS laptop (D32) or Mac (D46). The matching
+# private keys are held by each administrator and exist nowhere here.
 {
   people = {
     oleg = {
@@ -25,12 +25,15 @@
       active = true;
       sshKeys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILeHE4zujO3NvY/N8kVjXE2BigvMuWdfHHtOb6n2dPDI oleg@consensusfoods.com fleet admin"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOoyf99zPK+J8iUYWQYlmfEpPCYRDGEQ+66p1LX59p7K oleg fleet-access"
       ];
     };
 
-    # `admin` means fleet administrator: root on every NixOS laptop (D12). It
-    # says nothing about rights on a Mac, where the person at the keyboard is
-    # a local administrator of that one machine either way (D43).
+    # `admin` means fleet administrator: root on every NixOS laptop (D12),
+    # and on every Mac that has its configuration applied (D46). It says
+    # nothing about a person's rights on their own Mac, where whoever is at
+    # the keyboard is a local administrator of that one machine either way
+    # (D43).
     wan = {
       fullName = "Wan Chen";
       email = "wan@consensusfoods.com";

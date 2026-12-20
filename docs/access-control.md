@@ -75,6 +75,10 @@ issued. It is for console login only.
 The account is **not** gated on the owner being active. A machine whose owner
 has left is precisely a machine an administrator still needs to reach.
 
+A Mac that has its nix-darwin configuration applied has an `admin` account
+too, opened by the same keys (D46, `docs/macos.md`). It has no password at
+all, and it exists only for as long as that configuration does.
+
 ### The administrator age key
 
 Holding an administrator age identity is a distinct and higher privilege from

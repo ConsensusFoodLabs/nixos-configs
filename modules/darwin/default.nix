@@ -12,8 +12,13 @@
 # holds only while nix-darwin is active is not a control.
 #
 # The counterpart of modules/fleet, and deliberately much less. That module
-# creates the account, grants sudo and owns the password; on a Mac the account
-# is made by Setup Assistant and all of those belong to macOS.
+# creates the account, grants sudo and owns the password; on a Mac the
+# person's account is made by Setup Assistant and all of those belong to
+# macOS.
+#
+# The one account this does create is `admin`, for administrators to reach
+# the Mac over SSH (./admin.nix, D46). That is access for us, not a control
+# on the person, and it too lasts only while nix-darwin is applied.
 { config, lib, pkgs, self, inventory, hostname, mac, ... }:
 
 let
@@ -68,6 +73,8 @@ let
   };
 in
 {
+  imports = [ ./admin.nix ];
+
   assertions = [
     {
       assertion = inventory.people ? ${owner};
@@ -108,12 +115,15 @@ in
   # that a Mac needs. Anything further goes in /etc/nix/nix.custom.conf.
   nix.enable = false;
 
-  # Nothing here may write under /etc/pam.d or /etc/sudoers.d. macOS guards
-  # them with its privacy controls, as it does /etc/fstab: being root is not
-  # enough, and a switch started by the fleet-nix-install background task has
-  # no person behind it to be allowed on behalf of (docs/macos.md). The first
-  # such switch died creating /etc/pam.d/sudo_local; /etc/sudoers.d is
-  # expected to be refused the same way and has not been tried.
+  # Nothing here may write under /etc/pam.d or /etc/sudoers.d as part of the
+  # switch itself, which is what any option that puts a file in /etc does.
+  # (./admin.nix writes one sudo rule after the switch, and survives being
+  # refused.) macOS guards them with its privacy controls, as it does
+  # /etc/fstab: being root is not enough, and a switch started by the
+  # fleet-nix-install background task has no person behind it to be allowed
+  # on behalf of (docs/macos.md). The first such switch died creating
+  # /etc/pam.d/sudo_local; /etc/sudoers.d is expected to be refused the same
+  # way and has not been tried.
   #
   # nix-darwin puts one file in each by default: an empty include for sudo's
   # PAM stack, and two lines that keep TERMINFO through sudo. Neither is worth
