@@ -570,8 +570,10 @@ is how one changes hands anyway, removes all of it.
 
 ## Reaching a Mac as an administrator
 
-**Not yet executed.** Written before any of it had run on a Mac; what is
-marked unknown below is unknown.
+**Executed once**, on `mba-igor` on 2026-12-20, from `x1c-oleg` on the same
+network: the key opened `admin`, and `sudo` there was root without a
+password. That was after a `fleet-update` typed at the Mac. What the
+unattended first switch does with it is still unknown (below).
 
 A Mac with its configuration applied (above) has an `admin` account that the
 SSH keys of every active administrator in the inventory open (D46). It is the
@@ -603,13 +605,24 @@ their files, and macOS's privacy prompts are the only thing in the way of
 some of them over SSH. This is the same position as on a NixOS laptop, and
 it is new for the people with Macs.
 
-What is not known, all of it:
+What was seen on `mba-igor`:
 
-- Whether the firewall the baseline turns on lets SSH in.
-- Whether a key opens an account that has no password, on this macOS.
-- Whether `fleet-update` can create the account and write its sudo rule. The
-  rule is a file in `/etc/sudoers.d`, which macOS guards (see the first
-  switch, above).
+- The firewall the baseline turns on lets SSH in.
+- `fleet-update`, typed in a terminal, created the account with no password
+  (`Password: *`, no `AuthenticationAuthority`) and wrote its sudo rule in
+  `/etc/sudoers.d`, which macOS guards against a switch nobody started (see
+  the first switch, above).
+- A key opens an account that has no password, and `su admin` at the Mac
+  refuses an empty one.
+- **macOS has a list of its own for Remote Login.** The group
+  `com.apple.access_ssh` exists on a Mac out of the box and holds the
+  Administrators group; anyone outside it has their key accepted and the
+  connection closed, with nothing said. The first attempt met exactly that.
+  The configuration now adds `admin` to that group, and to no other: it is
+  not a macOS administrator.
+
+What is not known:
+
 - What the unattended first switch does with it. The expectation is that
   the account and Remote Login arrive and the sudo rule is refused, leaving
   `admin` without root until the person next runs `fleet-update`, which says

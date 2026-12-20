@@ -21,7 +21,8 @@
 #     and its password; a listening sshd that takes either is not what this
 #     is for.
 #
-# Part of the nix-darwin spike (D45). None of it has run on a Mac yet.
+# Part of the nix-darwin spike (D45). It has worked on one Mac, applied by a
+# fleet-update typed there; the unattended first switch has not met it.
 { lib, pkgs, inventory, hostname, ... }:
 
 let

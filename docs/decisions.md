@@ -1932,8 +1932,13 @@ would still not be root without their password.
 nothing for the unattended switch to be refused. Every baseline that has an
 opinion wants `PermitRootLogin no`, and the NixOS laptops have it.
 
-**Status:** written and evaluated, 2026-12-20. Not built, and not run on any
-Mac.
+**Status:** on `mba-igor` since 2026-12-20, and used once: an administrator
+key opened `admin` from another laptop and `sudo` was root. It took a second
+attempt. macOS admits to Remote Login only members of `com.apple.access_ssh`,
+which holds the Administrators group, and the account had to be added to it
+(docs/macos.md). Applied by a `fleet-update` typed at the Mac; the unattended
+first switch has not met it.
 
-**Revisit when:** it has been tried on `mba-igor`; and again with D32, when
-there is a VPN to bind sshd to.
+**Revisit when:** a Mac is next set up from nothing, which is when the
+unattended switch meets it; and again with D32, when there is a VPN to bind
+sshd to.
