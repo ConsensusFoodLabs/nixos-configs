@@ -45,5 +45,8 @@
     ripgrep
     fd
     jq
+    # macOS has no `watch`. A NixOS laptop already has it, from procps in the
+    # system; this is the same program and adds nothing there.
+    watch
   ];
 }
