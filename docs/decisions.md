@@ -1854,9 +1854,9 @@ it would not be.
   one build of `main` per Mac, and following `main` stays a command the
   person runs. Its first run on `mba-igor` built the configuration and
   was refused at `/etc/pam.d`, which macOS guards as it does `/etc/fstab`;
-  the configuration has stopped writing there and the switch has not yet
-  succeeded unattended. `mba-igor` is to be erased and enrolled again to
-  try it from nothing.
+  the configuration stopped writing there and the second run, the same
+  day, switched unattended. `mba-igor` is to be erased and enrolled again
+  to try all of it from nothing.
 - What a failed or never-run `fleet-update` looks like from outside. Nothing
   reports it (D17), and unlike the baseline nothing enforces it.
 - `main` would then be applied as root on Macs as well as on NixOS laptops,
