@@ -377,12 +377,45 @@ flake builds under it is part of what is being tried. What comes with it:
 
 To put it on a Mac:
 
-1. Install Determinate Nix, by hand: download the package for a specific
-   release from the vendor and open it. It is signed by Apple Developer team
-   `X3JQ4VPJZ6`.
+1. Install Determinate Nix. Either by hand: download the package for a
+   specific release from the vendor and open it. It is signed by Apple
+   Developer team `X3JQ4VPJZ6`.
 
-   **Pushing it from Apple Business was tried and does not work.** What was
-   done: the package was added under Devices > macOS Packages with its
+   Or from Apple Business, with nobody at the keyboard. **This has worked
+   once**, on `mba-igor` on 2026-12-20: with Nix removed from the Mac and
+   the two configurations below assigned, `nix --version` answered
+   afterwards and nobody had run an installer. It is not part of enrolment
+   and no other Mac has it.
+
+   - `fleet-nix-install`, a Managed Background Task: a zip holding
+     `scripts/macos/fleet-nix-install` alone, executable path
+     `/fleet-nix-install`, task identifier
+     `com.consensusfoods.fleet-nix-install`, run as a system daemon on a
+     time interval of 15 minutes. The script downloads Determinate's signed
+     package for the release pinned in it, refuses it unless its SHA-256 is
+     the one pinned beside it, unpacks the installer to
+     `/var/db/fleet-nix-install` and runs it there. Apple Business refuses
+     an archive large enough to carry the installer itself.
+   - `nix-installer-full-disk-access`, a custom configuration:
+     `scripts/macos/nix-installer-full-disk-access.mobileconfig`. It grants
+     Full Disk Access to a binary at that one path carrying Determinate's
+     signature, and to nothing else. Full Disk Access is every user's mail,
+     messages and files; the grant stays on the Mac for as long as the
+     configuration is assigned.
+
+   Both are in a Blueprint of their own, assigned to the person (see below
+   for why not to the Mac). The script installs nothing without the profile,
+   does nothing on a Mac that already has Nix, and after one failed install
+   stops until `/var/db/fleet-nix-install-failed` is removed. It logs to
+   `/var/log/fleet-nix-install.log`.
+
+   What is not known: whether it works on a Mac that has never had Nix,
+   whether it works with nobody logged in, and what a new release of the
+   installer or of macOS does to it. Moving to a new release means changing
+   the version and hash in the script and uploading the archive again.
+
+   **Pushing the package itself from Apple Business does not work.** What
+   was done: the package was added under Devices > macOS Packages with its
    address and SHA-256, and put in a Blueprint of its own — not the baseline
    Blueprint, which goes to everyone — assigned to the *person*. A Mac that
    someone has signed in to cannot be given a Blueprint directly; only a Mac
@@ -391,15 +424,50 @@ To put it on a Mac:
    What happened: Apple Business delivered it within minutes and macOS ran
    the installer, as root, with nobody at the keyboard. The installer then
    failed replacing `/etc/fstab` with "Operation not permitted", and was not
-   retried. That is most likely macOS's own protection of system
-   administration files refusing a process that has not been granted access
-   to them, which an installer started by a person in a terminal gets by
-   being asked. This is consistent with the vendor documenting a script a
-   person runs, and no pushed package. It is not confirmed. The Mac's log
-   was read a day later: macOS's sandbox daemon logged an error in the same
-   second as the failure, and the lines that would name the program refused
-   were no longer there. Confirming it means reproducing the failure with
-   the log being watched.
+   retried.
+
+   Why, from the Mac's privacy log at the moment of a second failure:
+   `/etc/fstab` is a file macOS protects with its privacy controls, so that
+   root is not enough to write it. When the installer tried, macOS asked two
+   questions about it and got no for both.
+
+   - Does it have Full Disk Access? The program judged was the installer
+     binary itself, `nix-installer`, running as a "background session":
+     root, with no logged-in user behind it. Nothing grants it that, so:
+     denied.
+   - Does it have the narrower permission to administer system files? That
+     question is answered by a per-user service, and for a process with no
+     user there is none to ask. The request fails, which counts as denied.
+
+   Opened by hand, the same package is run on behalf of the person at the
+   keyboard, and is allowed. `/var/log/install.log` shows that difference in
+   its "Set responsibility to pid" line: `Installer.app` by hand,
+   `appstored` — the daemon that installs for device management — when
+   pushed.
+
+   What was tried to get round it: a privacy profile granting Full Disk
+   Access to `appstored`, uploaded to Apple Business as a custom
+   configuration. Apple Business delivered it and macOS installed it, and
+   the install failed exactly as before, because `appstored` is not the
+   program macOS judges. The profile has been withdrawn.
+
+   What makes this hard: a privacy grant names a command-line program by
+   its path, and the package runs `nix-installer` from a temporary folder
+   whose name is different on every install. So there is no path to name.
+   The vendor's own guide has a person run the install from a self-service
+   portal, which sidesteps all of this by having a user present.
+
+   Changing installer does not help. As of December 2026 every one of them
+   writes `/etc/fstab` with no option not to: the upstream shell script, the
+   upstream Rust installer, Determinate's, Lix's and Flox's, each read in
+   source or in the shipped package. Upstream publishes no macOS package,
+   and its installer binary is not signed by a developer identity, so it
+   could not be named in a privacy grant either. Determinate's is, which is
+   the remaining reason to prefer it.
+
+   What got round it is the pair of configurations above: the same signed
+   `nix-installer`, put at a path that does not change, so that a profile
+   can name it.
 
    Two things to know about that failure. It leaves pieces behind — a "Nix
    Store" volume, `/etc/nix`, an entry in `/etc/synthetic.conf` — and its
@@ -433,6 +501,10 @@ in the inventory is for. It is an exception to carry, not a second way of
 doing it.
 
 To take it off again: `sudo darwin-uninstaller`, then
-`sudo /nix/nix-installer uninstall`, and remove the package from the Mac's
-Blueprint or it comes back. Erasing the Mac, which is how one changes hands anyway,
-removes all of it.
+`sudo /nix/nix-installer uninstall`. The shell files home-manager put in the
+home directory are left pointing at a store that is gone, until a
+configuration is applied again or they are deleted. If Apple Business
+installed Nix, `/var/db/fleet-nix-installed` remains and stops it being
+installed again; remove that file, and Nix comes back within the interval
+for as long as the two configurations are assigned. Erasing the Mac, which
+is how one changes hands anyway, removes all of it.

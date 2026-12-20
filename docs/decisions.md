@@ -1840,10 +1840,12 @@ it would not be.
 - ~~Does Apple Business deliver the Determinate package as a plain
   package?~~ Answered, 2026-12-19: it delivers it, and the installer then
   fails unattended, unable to replace `/etc/fstab` (docs/macos.md). So Nix
-  does not arrive on a Mac without a person, by this route. What would make
-  it — granting the installer full disk access from device management, or
-  the vendor's supported script — has not been tried, and a background task
-  run as root would be expected to meet the same refusal.
+  does not arrive on a Mac without a person, by this route. It did arrive
+  by another, once, on 2026-12-20: a background task that downloads the
+  same package, checks it against a pinned hash and runs its installer from
+  a fixed path, with a profile granting that path Full Disk Access. That is
+  the unattended download-and-execute this decision set aside above, made
+  repeatable by the pin; it is on `mba-igor` only.
 - Whether to turn its telemetry off, and how that is made to stick.
 - The first `darwin-rebuild switch` is still typed by a person. Removing
   that means `main` applied as root with nobody watching.
@@ -1854,8 +1856,10 @@ it would not be.
 - Whether the business unit wants any of what it delivers.
 
 **Status:** applied to `mba-igor` on 2026-12-19, with Nix installed by hand
-after delivery from Apple Business failed. The Mac follows `main` through
-`fleet-update`, which has delivered one change to it.
+after delivery of the package from Apple Business failed. The Mac follows
+`main` through `fleet-update`, which has delivered one change to it. On
+2026-12-20 Nix was removed and installed again from Apple Business by a
+background task (docs/macos.md).
 
 **Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
 for Igor in mid-January 2027, whichever is first. At that point either the

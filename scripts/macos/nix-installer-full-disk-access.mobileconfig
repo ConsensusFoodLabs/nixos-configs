@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Full Disk Access for Determinate's nix-installer, at the one path the
+  fleet-nix-install background task unpacks it to, and only while it carries
+  Determinate's signature. Experimental: see "Nix on a Mac" in docs/macos.md.
+
+  The path is `stage` in scripts/macos/fleet-nix-install; change one and the
+  other must follow. Both spellings of it are listed because /var is a link
+  to /private/var.
+
+  fleet-nix-install looks for this profile by its identifier and installs
+  nothing without it.
+-->
+<plist version="1.0">
+<dict>
+  <key>PayloadDisplayName</key>
+  <string>Full Disk Access for nix-installer</string>
+  <key>PayloadDescription</key>
+  <string>Lets Determinate's nix-installer, run by the fleet-nix-install background task, write /etc/fstab.</string>
+  <key>PayloadIdentifier</key>
+  <string>com.consensusfoods.fleet.nix-installer-full-disk-access</string>
+  <key>PayloadOrganization</key>
+  <string>Consensus Foods Limited</string>
+  <key>PayloadScope</key>
+  <string>System</string>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>72B9ABAB-7DF7-42E0-A1D2-EF378AB379E2</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadDisplayName</key>
+      <string>Full Disk Access for nix-installer</string>
+      <key>PayloadIdentifier</key>
+      <string>com.consensusfoods.fleet.nix-installer-full-disk-access.pppc</string>
+      <key>PayloadType</key>
+      <string>com.apple.TCC.configuration-profile-policy</string>
+      <key>PayloadUUID</key>
+      <string>083EDCCD-BAD0-4DD1-9DDB-5B73BC349563</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>Services</key>
+      <dict>
+        <key>SystemPolicyAllFiles</key>
+        <array>
+          <dict>
+            <key>Identifier</key>
+            <string>/var/db/fleet-nix-install/nix-installer</string>
+            <key>IdentifierType</key>
+            <string>path</string>
+            <key>CodeRequirement</key>
+            <string>identifier "nix-installer" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = "X3JQ4VPJZ6"</string>
+            <key>StaticCode</key>
+            <false/>
+            <key>Authorization</key>
+            <string>Allow</string>
+          </dict>
+          <dict>
+            <key>Identifier</key>
+            <string>/private/var/db/fleet-nix-install/nix-installer</string>
+            <key>IdentifierType</key>
+            <string>path</string>
+            <key>CodeRequirement</key>
+            <string>identifier "nix-installer" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = "X3JQ4VPJZ6"</string>
+            <key>StaticCode</key>
+            <false/>
+            <key>Authorization</key>
+            <string>Allow</string>
+          </dict>
+        </array>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

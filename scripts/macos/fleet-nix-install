@@ -1,0 +1,191 @@
+#!/bin/sh
+# fleet-nix-install: install Determinate Nix on a Mac with nobody at the
+# keyboard.
+#
+# AN EXPERIMENT (docs/macos.md, "Nix on a Mac"; D45). Not delivered to any Mac
+# someone depends on.
+#
+# Runs on the Mac, as root, from launchd, delivered by Apple Business as a
+# Managed Background Task. Nothing in this repository executes it.
+#
+# Why this exists instead of pushing the package: the installer has to write
+# /etc/fstab, which macOS guards with its privacy controls, and it judges the
+# installer binary itself. Run out of a package, that binary sits in a folder
+# with a different name every time, so no privacy grant can name it. This
+# script puts the same binary at one fixed path, $stage below, and a profile
+# grants Full Disk Access to exactly that path and Determinate's signature.
+#
+# The binary is not in the task's archive: Apple Business refuses an archive
+# that size. The script downloads Determinate's signed package, accepts it
+# only if it is byte for byte the one pinned below, and takes three files from
+# it unchanged: `nix-installer`, `determinate-nixd` and the package's own
+# `postinstall`.
+#
+# It installs nothing until the profile is on the Mac. Without the grant the
+# install fails halfway and leaves a volume behind, so there is no point
+# starting.
+#
+# launchd runs this again on an interval. Running the vendor's postinstall on
+# a Mac that already has Nix would uninstall and reinstall it, so most of this
+# script is about being sure there is nothing to do.
+#
+# To move to a new version: change `version` and `sha256` together. The
+# profile does not change, as long as Determinate signs as the same team.
+
+set -eu
+
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+
+# launchd gives a daemon almost no environment.
+: "${HOME:=/var/root}"
+export HOME
+
+version='v3.25.0'
+url="https://install.determinate.systems/determinate-pkg/tag/$version/Universal"
+sha256='a1fe30af9615d6a393d652ec2d976c9fb5aea0db544b29e7a3049c77537d21a8'
+
+# The start of the grant profile's identifier. Apple Business appends an id
+# of its own to whatever the profile says.
+grant='com.consensusfoods.fleet.nix-installer-full-disk-access'
+
+# Where the installer runs from. The profile names this path; change one and
+# the other must follow.
+stage=/var/db/fleet-nix-install
+
+log=/var/log/fleet-nix-install.log
+marker=/var/db/fleet-nix-installed
+failed=/var/db/fleet-nix-install-failed
+lock=/var/run/fleet-nix-install.lock
+
+say() {
+    printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >> "$log"
+}
+
+# Installed by this script before.
+[ -e "$marker" ] && exit 0
+
+# Tried before and failed. Not retried until someone has looked and removed
+# this file: each attempt leaves pieces behind and files a report with the
+# vendor, and launchd would otherwise repeat it on every interval.
+[ -e "$failed" ] && exit 0
+
+# One at a time: an install outlasts the interval.
+if ! mkdir "$lock" 2>/dev/null; then
+    exit 0
+fi
+work=
+cleanup() {
+    if [ -n "$work" ]; then
+        rm -rf "$work"
+    fi
+    rmdir "$lock" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+say "started as uid $(id -u)"
+
+# Installed some other way, by hand for instance. The receipt is on the Nix
+# volume, and at boot that volume may not be mounted yet when this runs, so
+# when the volume exists give it time before concluding anything.
+if diskutil info 'Nix Store' >/dev/null 2>&1; then
+    tries=0
+    while [ ! -e /nix/receipt.json ] && [ "$tries" -lt 24 ]; do
+        sleep 5
+        tries=$((tries + 1))
+    done
+fi
+if [ -e /nix/receipt.json ]; then
+    say "Nix is already installed; recording that and stopping"
+    : > "$marker"
+    exit 0
+fi
+
+# Fetch and unpack the package, unless $stage already holds this version.
+# Failing here changes nothing on the Mac, so it is tried again next time.
+staged() {
+    [ "$(cat "$stage/sha256" 2>/dev/null)" = "$sha256" ] || return 1
+    for f in nix-installer determinate-nixd postinstall version; do
+        [ -e "$stage/$f" ] || return 1
+    done
+}
+
+if ! staged; then
+    work=$(mktemp -d /var/db/fleet-nix-install.XXXXXX)
+    say "downloading Determinate Nix $version"
+    if ! curl --fail --silent --show-error --location \
+        --proto '=https' --proto-redir '=https' --tlsv1.2 \
+        --max-time 900 --output "$work/pkg" "$url" >> "$log" 2>&1; then
+        say "the download failed; will try again"
+        exit 0
+    fi
+    got=$(shasum -a 256 "$work/pkg" | cut -d' ' -f1)
+    if [ "$got" != "$sha256" ]; then
+        say "the download is not the pinned package (sha256 $got); not using it"
+        exit 0
+    fi
+
+    # The files wanted are the package's scripts. `pkgutil` unpacks those
+    # into a folder; should it leave them archived, unpack that by hand.
+    if ! pkgutil --expand-full "$work/pkg" "$work/x" >> "$log" 2>&1; then
+        say "could not unpack the package; will try again"
+        exit 0
+    fi
+    found=$(find "$work/x" -type f -name nix-installer | head -n 1)
+    if [ -z "$found" ]; then
+        scripts=$(find "$work/x" -type f -name Scripts | head -n 1)
+        if [ -n "$scripts" ]; then
+            mkdir "$work/s"
+            (cd "$work/s" && gzip -dc "$scripts" | cpio -idm) >> "$log" 2>&1 || true
+            found=$(find "$work/s" -type f -name nix-installer | head -n 1)
+        fi
+    fi
+    if [ -z "$found" ]; then
+        say "no nix-installer in the package; will try again"
+        exit 0
+    fi
+    from=$(dirname "$found")
+
+    mkdir "$work/stage"
+    for f in nix-installer determinate-nixd postinstall version; do
+        if [ ! -e "$from/$f" ]; then
+            say "no $f in the package; will try again"
+            exit 0
+        fi
+        cp "$from/$f" "$work/stage/$f"
+    done
+    printf '%s\n' "$sha256" > "$work/stage/sha256"
+    chown -R root:wheel "$work/stage"
+    chmod 755 "$work/stage" "$work/stage/nix-installer" \
+        "$work/stage/determinate-nixd" "$work/stage/postinstall"
+    chmod 644 "$work/stage/version" "$work/stage/sha256"
+
+    rm -rf "$stage"
+    mv "$work/stage" "$stage"
+    say "unpacked to $stage"
+fi
+
+# For the record: what macOS makes of the binary the grant is for.
+codesign --verify --verbose=2 "$stage/nix-installer" >> "$log" 2>&1 ||
+    say "codesign does not accept $stage/nix-installer"
+
+# No grant, no attempt.
+if ! profiles list 2>/dev/null | grep -q "$grant"; then
+    say "the Full Disk Access profile ($grant) is not installed; not installing"
+    exit 0
+fi
+
+say "installing Determinate Nix $(cat "$stage/version")"
+
+# The vendor's script, as the package would run it: it expects to be started
+# in the folder holding its files. It reports to the vendor when it finishes,
+# as the package does, and that report includes this Mac's serial number and
+# hostname.
+cd "$stage"
+if ./postinstall >> "$log" 2>&1; then
+    : > "$marker"
+    say "installed"
+else
+    say "the install failed with status $?; see above. Not retrying until $failed is removed"
+    : > "$failed"
+fi
