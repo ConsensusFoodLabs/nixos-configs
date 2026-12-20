@@ -44,7 +44,10 @@ let
         # other user can reach the mount at all.
         "--file-perms 0600"
       ];
-      ExecStop = "${pkgs.fuse3}/bin/fusermount3 -u %h/cfoods/mnt/${dir}";
+      # -z, lazy: a plain unmount fails while anything has a file or a
+      # directory open in the mount, the process is then killed, and what is
+      # left is a dead mountpoint that the restart refuses to mount over.
+      ExecStop = "${pkgs.fuse3}/bin/fusermount3 -uz %h/cfoods/mnt/${dir}";
       Restart = "on-failure";
       RestartSec = "10s";
       # fusermount3 must be the setuid wrapper, not the store binary: an

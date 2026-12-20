@@ -15,6 +15,8 @@
 #     through the switch's own /etc step: macOS refuses that under
 #     /etc/sudoers.d when the switch has no person behind it, and a refusal
 #     there fails the whole switch (see modules/darwin/default.nix).
+#   - It is not a macOS administrator. It is in no group but the one that
+#     Remote Login asks for, and root comes from the sudo rule alone.
 #   - Nobody else gets in over SSH. On a Mac the person owns their account
 #     and its password; a listening sshd that takes either is not what this
 #     is for.
@@ -94,6 +96,23 @@ in
 
       if ! { /bin/mkdir -p ${home} && /usr/sbin/chown admin:staff ${home} && /bin/chmod 700 ${home}; }; then
         echo "fleet admin: could not prepare ${home}" >&2
+      fi
+
+      # macOS lets into Remote Login only the members of this group, when it
+      # exists, and it does: it holds the Administrators group, which this
+      # account is deliberately not in. Without this the key is accepted
+      # and the connection closed.
+      if /usr/bin/dscl . -read /Groups/com.apple.access_ssh > /dev/null 2>&1; then
+        # By what it prints ("yes admin is a member of ..."), not by its
+        # exit status, which is not written down anywhere.
+        case "$(/usr/sbin/dseditgroup -o checkmember -m admin com.apple.access_ssh 2> /dev/null)" in
+          yes*) ;;
+          *)
+            if ! /usr/sbin/dseditgroup -o edit -a admin -t user com.apple.access_ssh; then
+              echo "fleet admin: could not add admin to com.apple.access_ssh; SSH will refuse it" >&2
+            fi
+            ;;
+        esac
       fi
 
       # No password. An account made by sysadminctl without one is not
