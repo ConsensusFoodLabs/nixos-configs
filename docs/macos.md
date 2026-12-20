@@ -83,7 +83,8 @@ key (D25) applies here unchanged.
 
 ## Enrolling a Mac
 
-**Executed once**, on `mba-igor`, by an administrator.
+**Executed twice**, both times on `mba-igor` by an administrator: once out
+of the box, and once on 2026-12-20 after erasing it.
 
 Both Macs were bought on the business account, so they appeared in Apple
 Business on their own and belong to the organization from the first boot. A
@@ -111,6 +112,10 @@ can remove it from management.
 
    Both enrolment lines should say yes, FileVault should be on, and the
    firewall enabled. Leave it idle and confirm it locks.
+
+   FileVault may say Off at this point, with "deferred enablement" active
+   for the account. Then log out and in again, and look once more. That is
+   what the second enrolment took.
 7. Record its serial and rebuild the names archive, so that it takes its
    inventory hostname (below).
 8. Download and decrypt its recovery key (below), and record the Mac in the
@@ -138,11 +143,21 @@ Where each stands on `mba-igor`, the one Mac enrolled:
 - **Screen lock and update deadline: in effect.** The lock was seen on the
   Mac. Apple Business showed macOS 27.2.1 pending with an enforcement date,
   and the Mac is now on 27.2.1, ahead of that date.
-- **FileVault: on, by both accounts.** `fdesetup status` on the Mac says On,
-  and Apple Business reports it On. Whether Apple Business holds a recovery
-  key for it is a separate question, and open (see the next section).
-- **Firewall: reported On by Apple Business.** It has not been checked on
-  the Mac itself.
+- **FileVault: on, after a logout.** After the second enrolment, on
+  2026-12-20, `fdesetup status` said Off, with "deferred enablement" active
+  for the account: the configuration had arrived, and encryption was
+  waiting for the person's next logout or login. It stayed that way for as
+  long as they stayed logged in, through the whole of the Nix install
+  below. After logging out
+  and in again `fdesetup status` says On. So a Mac that is enrolled and in
+  use is not encrypted until that happens, and nothing makes it happen.
+  What Apple Business reports for it now has not been looked at. The first
+  time round FileVault was already On when first checked. The screen lock
+  and update deadline above were seen before the erase, and have not been
+  looked at since.
+- **Firewall: on.** Apple Business reported it On before the erase, and
+  after the second enrolment `socketfilterfw --getglobalstate` on the Mac
+  says enabled.
 
 **Apple Business reported FileVault and the firewall as Off at first**, and
 listed the Mac under "FileVault Turned Off" and "Firewall Turned Off", while
@@ -193,15 +208,20 @@ enforce and see, not a limit on what its owner can install — the same position
 
 ## FileVault recovery keys
 
-**FileVault is on. The escrow is unconfirmed.** While Apple Business was
-reporting FileVault as Off for `mba-igor` it held no recovery key for it and
-offered none to download; rotating the key on the Mac did not change that.
-It now reports FileVault as On, and nobody has yet looked again for a key,
-let alone decrypted one. `/var/db/FileVaultPRK.dat` is present on the Mac,
-which is where macOS writes the recovery key encrypted to the organization's
-certificate, so the escrow setting did reach it. Until a key has been
-downloaded and decrypted, treat the Macs as having no recovery path — an
-escrow nobody has opened is a belief, not a control.
+**FileVault is on. No escrow has ever been confirmed.** `mba-igor` was
+erased on 2026-12-20 and encrypted again the same day (above), so it has a
+new recovery key and the one it had before is void. Whether Apple Business
+holds the new one has not been looked at.
+
+Before the erase: while Apple Business was reporting FileVault as Off for
+`mba-igor` it held no recovery key for it and offered none to download;
+rotating the key on the Mac did not change that. Once it reported FileVault
+as On it offered a key to download, and nobody downloaded or decrypted one
+before the Mac was erased. `/var/db/FileVaultPRK.dat` was present on the
+Mac, which is where macOS writes the recovery key encrypted to the
+organization's certificate, so the escrow setting did reach it. Until a key
+has been downloaded and decrypted, treat the Macs as having no recovery path
+— an escrow nobody has opened is a belief, not a control.
 
 Apple Business holds each Mac's recovery key encrypted to a certificate the
 organization uploads: PEM, with an RSA key of at least 2048 bits. It never
@@ -284,8 +304,14 @@ or someone's own device under the same Blueprint — is left alone.
 
 ## Reassigning a Mac
 
-**Not yet executed.** Lock and erase are offered for an enrolled Mac in Apple
-Business; neither has been used.
+**Erasing and enrolling again has been done once; handing over has not.**
+On 2026-12-20 `mba-igor` was erased from the Mac itself (Erase All Content
+and Settings) and set up again by the same person. It enrolled on its own,
+took its name back, and got Nix and its configuration with nobody typing a
+command (below). The firewall came back by itself; FileVault came back
+only after a logout (the baseline).
+Lock and erase from Apple Business have not been used, and no Mac has gone
+from one person to another.
 
 1. Erase it — from the Mac, or from Apple Business. Not optional: the previous
    person's account and files are on it.
@@ -419,8 +445,16 @@ To put it on a Mac:
    configuration now writes nothing under `/etc/pam.d` or `/etc/sudoers.d`
    (`modules/darwin`), and with that the second attempt ran to the end. A
    setting added later that writes to a guarded path would break it again,
-   and only for Macs set up this way. It
-   builds and activates whatever `main` holds for the Mac at that moment,
+   and only for Macs set up this way.
+
+   **And once from nothing**, the same day: `mba-igor` was erased, enrolled
+   again, and left alone with its person logged in. The log ended at
+   "applied", and `nix` and `jj` answered in a new terminal. Neither stage
+   can have failed on the way, since one failure stops the script; how many
+   times it waited and tried again is not recorded, the log having been
+   read only for its last line.
+
+   It builds and activates whatever `main` holds for the Mac at that moment,
    as root, with nobody watching. It waits, trying again every interval,
    until the Mac carries its inventory name, the account the configuration
    is written for exists, and that person is logged in. If the switch
@@ -430,9 +464,9 @@ To put it on a Mac:
    second time: following `main` afterwards is `fleet-update`, run by the
    person.
 
-   What is not known: whether any of it works on a Mac that has never had
-   Nix, whether the install works with nobody logged in, and what a new
-   release of the installer or of macOS does to it.
+   What is not known: whether the install works with nobody logged in,
+   whether it works on a Mac other than this one, and what a new release of
+   the installer or of macOS does to it.
    Moving to a new release means changing the version and hash in the
    script and uploading the archive again.
 

@@ -1855,8 +1855,9 @@ it would not be.
   person runs. Its first run on `mba-igor` built the configuration and
   was refused at `/etc/pam.d`, which macOS guards as it does `/etc/fstab`;
   the configuration stopped writing there and the second run, the same
-  day, switched unattended. `mba-igor` is to be erased and enrolled again
-  to try all of it from nothing.
+  day, switched unattended. `mba-igor` was then erased and enrolled again
+  to try all of it from nothing, and it worked: Nix and the configuration
+  arrived with nobody typing a command.
 - What a failed or never-run `fleet-update` looks like from outside. Nothing
   reports it (D17), and unlike the baseline nothing enforces it.
 - `main` would then be applied as root on Macs as well as on NixOS laptops,
@@ -1867,7 +1868,8 @@ it would not be.
 after delivery of the package from Apple Business failed. The Mac follows
 `main` through `fleet-update`, which has delivered one change to it. On
 2026-12-20 Nix was removed and installed again from Apple Business by a
-background task (docs/macos.md).
+background task, and then the Mac was erased and the task brought back both
+Nix and the configuration (docs/macos.md).
 
 **Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
 for Igor in mid-January 2027, whichever is first. At that point either the
