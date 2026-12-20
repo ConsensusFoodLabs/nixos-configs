@@ -410,8 +410,14 @@ To put it on a Mac:
    `/var/log/fleet-nix-install.log`.
 
    On a Mac whose Nix it installed, the same script then does step 2 below,
-   once. **That part has not run on a Mac yet**; it was written on
-   2026-12-20 and tried only against stand-ins for the Mac's commands. It
+   once. **That part has not yet worked on a Mac.** Its one run, on
+   `mba-igor` on 2026-12-20, built the configuration unattended and then
+   had the switch refused creating `/etc/pam.d/sudo_local`: "Operation not
+   permitted", the guard that stopped the installer at `/etc/fstab`, met
+   this time by a program out of the Nix store, which no profile can name.
+   So the configuration now writes nothing under `/etc/pam.d` or
+   `/etc/sudoers.d` (`modules/darwin`); whether that is the last guarded
+   path it touches is not known until it runs again. It
    builds and activates whatever `main` holds for the Mac at that moment,
    as root, with nobody watching. It waits, trying again every interval,
    until the Mac carries its inventory name, the account the configuration

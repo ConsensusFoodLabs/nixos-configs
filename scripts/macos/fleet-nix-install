@@ -239,8 +239,12 @@ if ! command -v nix >/dev/null 2>&1; then
     exit 0
 fi
 
-# A configuration was applied some other way, by hand for instance.
-if [ -e /nix/var/nix/profiles/system ] || [ -e /run/current-system ]; then
+# A configuration was applied some other way, by hand for instance. These
+# two exist once a switch has run to the end; the system profile is no guide,
+# since a switch sets it before it activates and so leaves it behind when it
+# fails.
+if [ -e /Library/LaunchDaemons/org.nixos.activate-system.plist ] ||
+    [ -e /run/current-system ]; then
     say "a configuration is already applied; recording that and stopping"
     : > "$applied"
     exit 0

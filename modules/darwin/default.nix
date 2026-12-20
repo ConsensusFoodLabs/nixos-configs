@@ -108,6 +108,20 @@ in
   # that a Mac needs. Anything further goes in /etc/nix/nix.custom.conf.
   nix.enable = false;
 
+  # Nothing here may write under /etc/pam.d or /etc/sudoers.d. macOS guards
+  # them with its privacy controls, as it does /etc/fstab: being root is not
+  # enough, and a switch started by the fleet-nix-install background task has
+  # no person behind it to be allowed on behalf of (docs/macos.md). The first
+  # such switch died creating /etc/pam.d/sudo_local; /etc/sudoers.d is
+  # expected to be refused the same way and has not been tried.
+  #
+  # nix-darwin puts one file in each by default: an empty include for sudo's
+  # PAM stack, and two lines that keep TERMINFO through sudo. Neither is worth
+  # a switch that only works with someone at the keyboard, and how sudo
+  # authenticates is device management's to say here, not this module's.
+  security.pam.services.sudo_local.enable = false;
+  security.sudo.keepTerminfo = false;
+
   # macOS's default shell. This is what puts the system profile on PATH in a
   # new terminal.
   programs.zsh.enable = true;
