@@ -131,7 +131,16 @@ in
     poppler-utils # PDF previews in yazi
 
     rclone
+
+    # mpv already carries its own yt-dlp for playing a URL; the second entry
+    # is for the command on its own.
+    mpv
+    yt-dlp
   ];
+
+  # Lets mpv play what needs a login, with the cookies of the Chrome profile.
+  # No cookie is in the file: it only says where yt-dlp should look.
+  home.file.".config/mpv/mpv.conf".source = ./etc/mpv/mpv.conf;
 
   # Google Drive, mounted over FUSE.
   #
