@@ -1,14 +1,17 @@
 # Macs
 
-**Status: one Mac has been enrolled, as a test, and no Mac is set up today.**
-`mba-igor` went through enrolment in December 2026 and the baseline was
-checked on it. On 2026-12-24 it was erased from Apple Business, so that it
-can go to the person it is named for, and is having macOS reinstalled. Two things are still unproven:
-that an escrowed FileVault recovery key can actually be decrypted, and that
-an ordinary person — not an administrator — is sent through Google when they
-sign in. `mba-oleg` and `mba-wan` are registered in Apple Business and have
-not been switched on. Each section says what has and has not been seen to
-work.
+**Status: one Mac is set up, the administrator's own, and its disk is not
+encrypted yet.** `mba-oleg` was enrolled on 2026-12-24 and has its name, Nix
+and its configuration; FileVault was still off there that afternoon, waiting
+for a logout, and the rest of the baseline has not been looked at on it.
+`mba-igor` went through enrolment in December 2026 as a test and the baseline
+was checked on it. On 2026-12-24 it was erased from Apple Business, so that
+it can go to the person it is named for, and is having macOS reinstalled.
+`mba-wan` is registered in Apple Business and has not been switched on. Two
+things are still unproven: that an escrowed FileVault recovery key can
+actually be decrypted, and that an ordinary person — not an administrator —
+is sent through Google when they sign in. Each section says what has and has
+not been seen to work.
 
 ## How a Mac is managed
 
@@ -142,7 +145,7 @@ configurations making four claims:
 | macOS updates install by a deadline | Software Update |
 | The firewall is on | Application Layer Firewall |
 
-Where each stood on `mba-igor`, the one Mac that has been enrolled:
+Where each stood on `mba-igor`, the first Mac to be enrolled:
 
 - **Screen lock and update deadline: in effect.** The lock was seen on the
   Mac. Apple Business showed macOS 27.2.1 pending with an enforcement date,
@@ -162,6 +165,11 @@ Where each stood on `mba-igor`, the one Mac that has been enrolled:
 - **Firewall: on.** Apple Business reported it On before the erase, and
   after the second enrolment `socketfilterfw --getglobalstate` on the Mac
   says enabled.
+
+On `mba-oleg`, enrolled on 2026-12-24, one of these has been looked at.
+`fdesetup status` said Off with "deferred enablement" active for the
+account, more than two hours after the Mac was set up: the same wait for a logout,
+on a Mac that was in use and had not had one.
 
 **Apple Business reported FileVault and the firewall as Off at first**, and
 listed the Mac under "FileVault Turned Off" and "Firewall Turned Off", while
@@ -259,11 +267,12 @@ That is also how a key is rotated after it has been used or read.
 
 ## Hostnames
 
-**Working on one Mac.** The archive was built, uploaded, and `mba-igor` took
-its name from it. `mba-oleg` and `mba-wan` are in the table and have not been
-enrolled. The archive was replaced once, on 2026-12-24, to add `mba-oleg`;
-Apple Business took the new file, and what a Mac does with a replaced archive
-is still unseen, since none was enrolled to receive it.
+**Working on two Macs.** The archive was built, uploaded, and `mba-igor` took
+its name from it. The archive was replaced once, on 2026-12-24, to add
+`mba-oleg`, and `mba-oleg`, enrolled later that day, took its name from the
+new one. `mba-wan` is in the table and has not been enrolled. What a Mac that
+was already enrolled does with a replaced archive is still unseen, since none
+was enrolled when it changed.
 
 macOS names a Mac after whoever set it up — `Olegs-MacBook-Air` — and Apple
 Business has no setting for the name. A script does it instead (D44): Apple
@@ -375,18 +384,20 @@ for a Mac:
 ## Describing this accurately
 
 What can be said today: the three Macs are organization-owned and registered
-in Apple Business. One has been enrolled, and while it was, disk encryption,
-screen locking, the firewall and update deadlines were set on it by a
+in Apple Business. Two have been enrolled. On the first, while it was, disk
+encryption, screen locking, the firewall and update deadlines were set by a
 baseline that applies to every person by default, and Apple Business
-reported each as in effect. It has since been erased for its next holder,
-and none of the three is in anyone's hands set up.
+reported each as in effect; it has since been erased for its next holder.
+The second, `mba-oleg`, is in use by an administrator. Its disk was not yet
+encrypted on the day it was enrolled, and nobody has looked at the rest of
+the baseline on it.
 
 What cannot: that the organization can recover an encrypted Mac — no recovery
 key has been downloaded and decrypted — or that remote lock works, since it
 has not been used. Remote erase has been used once: the Mac was left in
 Recovery, needing macOS reinstalled. That nothing of its contents survived
-was not checked separately. `mba-oleg` and `mba-wan` are not enrolled and none of this is true
-of them yet.
+was not checked separately. `mba-wan` is not enrolled and none of this is
+true of it yet.
 
 Nothing collects compliance evidence from either half of the fleet (D17).
 Apple Business can show the state of a Mac; nobody has decided what is
@@ -394,12 +405,12 @@ reviewed, how often, or where the result is kept.
 
 ## Nix on a Mac
 
-**A spike, seen on `mba-igor` only (D45).** Not decided for the Macs in
-general (D43). It is not part of enrolment for everyone: a Mac gets Nix when
-its person is assigned the Blueprint that carries the install task (below).
-On 2026-12-24 that Blueprint had two people in it, oleg and Igor, so
-`mba-oleg` and `mba-igor` take Nix when they are set up, and `mba-wan` does
-not.
+**A spike, seen on `mba-igor` and `mba-oleg` (D45).** Not decided for the
+Macs in general (D43). It is not part of enrolment for everyone: a Mac gets
+Nix when its person is assigned the Blueprint that carries the install task
+(below). On 2026-12-24 that Blueprint had two people in it, oleg and Igor.
+`mba-oleg` took Nix that day, `mba-igor` takes it when it is set up again,
+and `mba-wan` does not.
 
 What it is: every entry in `macs` is also a `darwinConfiguration` in this
 flake, built by nix-darwin from `modules/darwin`. It carries the same shared
@@ -492,6 +503,13 @@ To put it on a Mac:
    can have failed on the way, since one failure stops the script; how many
    times it waited and tried again is not recorded, the log having been
    read only for its last line.
+
+   **And on a second Mac**, `mba-oleg`, on 2026-12-24, on macOS 27.3, read
+   from its log. The log opens at 13:44:11 UTC and has Nix installed 27
+   seconds later. The first switch failed at 13:45:21, on the `admin`
+   account (see Reaching a Mac as an administrator). With the configuration
+   changed and `/var/db/fleet-nix-apply-failed` removed, the run at 14:38:33
+   built it and switched, and the log ends at "applied" seven seconds on.
 
    It builds and activates whatever `main` holds for the Mac at that moment,
    as root, with nobody watching. It waits, trying again every interval,
@@ -609,12 +627,12 @@ is how one changes hands anyway, removes all of it.
 
 ## Reaching a Mac as an administrator
 
-**Executed once**, on `mba-igor` on 2026-12-20, from `x1c-oleg` on the same
-network: the key opened `admin`, and `sudo` there was root without a
-password. That was after a `fleet-update` typed at the Mac. The unattended
-first switch then met it on `mba-oleg` and was stopped by it; the
-configuration was changed for that, and the change has not run on a Mac yet
-(below).
+**Executed on two Macs**, from `x1c-oleg` on the same network: on `mba-igor`
+on 2026-12-20 and on `mba-oleg` on 2026-12-24 the key opened `admin`, and
+`sudo` there was root without a password. Both times that was after a
+`fleet-update` at the Mac. The unattended first switch met the account on
+`mba-oleg` and was stopped by it; the configuration was changed for that,
+and the changed one has run there, unattended and then not (below).
 
 A Mac with its configuration applied (above) has an `admin` account that the
 SSH keys of every active administrator in the inventory open (D46). It is the
@@ -676,13 +694,25 @@ when the answer is no says so and goes on. A Mac set up unattended therefore
 has no `admin` account until its person first types `fleet-update`, and
 cannot be reached this way before that.
 
+What that did on `mba-oleg`, the same day, read over SSH afterwards:
+
+- The unattended switch ran to the end. It made the SSH host keys on its
+  way, was refused the account, said so in the log in the module's words,
+  and the log ends at "applied".
+- The account was made nineteen seconds after that, by `sysadminctl` with a
+  `sudo` running beside it in the Mac's system log, which is what a
+  `fleet-update` in a terminal looks like. What that `fleet-update` printed
+  was not kept. The account has the right uid, is hidden, and is in
+  `com.apple.access_ssh` and in no administrators group; the sudo rule was
+  written within the minute.
+- The key then opened `admin` from `x1c-oleg`, and `sudo` was root.
+
 What is not known:
 
-- Whether that change works: nothing has run it on a Mac, in a terminal or
-  unattended. On Linux it was only evaluated, and its branches run against
-  stand-ins for the macOS commands.
-- What the rest of an unattended switch does now that it gets further. It
-  has never reached the step that turns Remote Login on.
+- Whether the unattended switch alone turns Remote Login on. It was first
+  tried after the `fleet-update`, so either may have done it.
+- That the account on `mba-oleg` refuses a password at the Mac. `su admin`
+  was tried on `mba-igor` only.
 - Whether macOS's own updates leave Remote Login on.
 
 To check it on a Mac, after `fleet-update` there and from another machine:

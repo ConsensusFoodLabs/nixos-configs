@@ -1872,9 +1872,10 @@ after delivery of the package from Apple Business failed. The Mac follows
 background task, and then the Mac was erased and the task brought back both
 Nix and the configuration (docs/macos.md). On 2026-12-24 an erase was sent
 to `mba-igor` so that it can go to Igor, earlier than planned, and `mba-oleg`
-was added for oleg. Apple Business assigns the Nix task to both of them, so
-both Macs take Nix when they are set up. The decision this entry asks for at
-that point has not been made.
+was added for oleg. Apple Business assigns the Nix task to both of them.
+`mba-oleg` was set up that day and took Nix and its configuration from the
+task, at the second switch (D46); `mba-igor` takes them when it is set up
+again. The decision this entry asks for at that point has not been made.
 
 **Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
 for Igor in mid-January 2027, whichever is first. At that point either the
@@ -1946,8 +1947,9 @@ first switch met it on `mba-oleg` on 2026-12-24 and failed: macOS will not
 let it create an account, and nix-darwin aborts the switch on that. The
 account is now made by the module's own step, which skips what it is
 refused, so a Mac set up unattended gets it at its person's first
-`fleet-update`. That change has not run on a Mac.
+`fleet-update`. That ran on `mba-oleg` the same day as written: the
+unattended switch was refused the account and finished, a `fleet-update`
+there made it, and an administrator key then opened `admin` with `sudo` as
+root.
 
-**Revisit when:** a Mac is next set up from nothing, which is when the
-unattended switch meets it; and again with D32, when there is a VPN to bind
-sshd to.
+**Revisit when:** with D32, when there is a VPN to bind sshd to.

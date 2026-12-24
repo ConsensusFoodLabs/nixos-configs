@@ -29,7 +29,9 @@
 # Part of the nix-darwin spike (D45). It has worked on one Mac, applied by a
 # fleet-update typed there, when nix-darwin still made the account. The
 # unattended first switch then met it on a second Mac and was stopped, which
-# is why the account is made here now. That has not run on a Mac yet.
+# is why the account is made here now. That has run on the second Mac: the
+# unattended switch was refused the account and finished, and a fleet-update
+# there made it (docs/macos.md).
 { lib, pkgs, inventory, hostname, ... }:
 
 let
