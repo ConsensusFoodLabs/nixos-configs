@@ -7,9 +7,14 @@
 #
 # Where it differs from the NixOS one, and why:
 #
+#   - This module makes the account itself, after the switch, and nix-darwin
+#     is not told to. macOS does not let a switch with no person behind it
+#     create an account, and nix-darwin answers that by failing the whole
+#     switch before it starts. Here it is said and skipped, and the account
+#     arrives with the first fleet-update someone types.
 #   - It has no password at all. There is no provisioned secret for a Mac to
-#     derive one from, and the account nix-darwin creates is not to be trusted
-#     to have none, so this module removes whatever it has and checks.
+#     derive one from, and an account made by sysadminctl is not to be
+#     trusted to have none, so this module removes whatever it has and checks.
 #   - Its sudo rule is a file this module writes itself, after the switch,
 #     and only once the account is seen to have no password. It cannot go
 #     through the switch's own /etc step: macOS refuses that under
@@ -22,7 +27,9 @@
 #     is for.
 #
 # Part of the nix-darwin spike (D45). It has worked on one Mac, applied by a
-# fleet-update typed there; the unattended first switch has not met it.
+# fleet-update typed there, when nix-darwin still made the account. The
+# unattended first switch then met it on a second Mac and was stopped, which
+# is why the account is made here now. That has not run on a Mac yet.
 { lib, pkgs, inventory, hostname, ... }:
 
 let
@@ -32,9 +39,7 @@ let
   # being an administrator means the same machines everywhere.
   adminKeys = lib.concatMap (p: p.sshKeys or [ ]) (lib.attrValues admins);
 
-  # Above 501, or nix-darwin will not delete the account when it is removed
-  # from here; and clear of the accounts macOS hands out, which count up
-  # from 501.
+  # Clear of the accounts macOS hands out, which count up from 501.
   uid = 600;
 
   # Not under /Users: it is nobody's home in the sense Finder means.
@@ -58,16 +63,12 @@ in
     }
   ];
 
-  users.knownUsers = [ "admin" ];
+  # Not in users.knownUsers, so nix-darwin neither creates this account nor
+  # checks that it can (see the top of this file). What it still does with
+  # this entry is write the keys to /etc/ssh/nix_authorized_keys.d/admin.
   users.users.admin = {
     inherit uid home;
     gid = 20; # staff
-    description = "Fleet administrator";
-    shell = "/bin/zsh";
-    isHidden = true;
-    # Made below instead. nix-darwin would fill it from the template for a
-    # person's home: Desktop, Documents and the rest.
-    createHome = false;
     openssh.authorizedKeys.keys = adminKeys;
   };
 
@@ -87,9 +88,41 @@ in
   system.activationScripts.postActivation.text = ''
     fleet_admin() {
       local rule=/etc/sudoers.d/fleet-admin
-      local found pw aa
+      local found pw aa nobody
 
       found=$(/usr/bin/id -u admin 2> /dev/null) || found=
+      if [ -z "$found" ]; then
+        # macOS guards account changes, and this harmless one is how
+        # nix-darwin asks whether they are allowed. In a switch someone
+        # typed, asking again makes macOS put the question to that person.
+        # In one nobody started there is nobody to ask.
+        nobody=$(/usr/bin/dscl . -read /Users/nobody NFSHomeDirectory 2> /dev/null) || nobody=
+        nobody=''${nobody#NFSHomeDirectory: }
+        may_edit() {
+          [ -n "$nobody" ] &&
+            /usr/bin/dscl . -change /Users/nobody NFSHomeDirectory "$nobody" "$nobody" > /dev/null 2>&1
+        }
+        if ! may_edit; then
+          if [ "$(/bin/launchctl managername 2> /dev/null)" = Aqua ]; then
+            /usr/bin/tccutil reset SystemPolicySysAdminFiles > /dev/null 2>&1 || true
+          fi
+          if ! may_edit; then
+            echo "fleet admin: macOS does not let this switch create accounts, so there is no admin account yet." >&2
+            echo "fleet admin: expected when nobody started this switch; fleet-update from a terminal makes it." >&2
+            return 0
+          fi
+        fi
+
+        echo "fleet admin: creating the admin account" >&2
+        # Its exit status says nothing: it is 0 when it fails too.
+        /usr/sbin/sysadminctl -addUser admin -UID ${toString uid} -GID 20 \
+          -fullName "Fleet administrator" -home ${home} -shell /bin/zsh > /dev/null 2>&1 || true
+        found=$(/usr/bin/id -u admin 2> /dev/null) || found=
+        if [ "$found" = "${toString uid}" ]; then
+          /usr/bin/dscl . -create /Users/admin IsHidden 1 ||
+            echo "fleet admin: could not hide the account from the login window" >&2
+        fi
+      fi
       if [ "$found" != "${toString uid}" ]; then
         echo "fleet admin: no admin account with uid ${toString uid} (found: ''${found:-none}); leaving sudo alone" >&2
         return 0

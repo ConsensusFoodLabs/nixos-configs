@@ -611,8 +611,10 @@ is how one changes hands anyway, removes all of it.
 
 **Executed once**, on `mba-igor` on 2026-12-20, from `x1c-oleg` on the same
 network: the key opened `admin`, and `sudo` there was root without a
-password. That was after a `fleet-update` typed at the Mac. What the
-unattended first switch does with it is still unknown (below).
+password. That was after a `fleet-update` typed at the Mac. The unattended
+first switch then met it on `mba-oleg` and was stopped by it; the
+configuration was changed for that, and the change has not run on a Mac yet
+(below).
 
 A Mac with its configuration applied (above) has an `admin` account that the
 SSH keys of every active administrator in the inventory open (D46). It is the
@@ -660,13 +662,27 @@ What was seen on `mba-igor`:
   The configuration now adds `admin` to that group, and to no other: it is
   not a macOS administrator.
 
+What the unattended first switch did with it, on `mba-oleg` on 2026-12-24:
+it failed. macOS does not let a switch that nobody started create an
+account. nix-darwin tests for that before it changes anything, and when the
+test fails outside a person's session it aborts the whole switch ("users
+cannot be created over SSH without Full Disk Access", although no SSH was
+involved). The Mac was left with Nix and no configuration, and the install
+task stopped, as it does after any failed switch.
+
+So nix-darwin is no longer told about the account. The configuration makes
+it in its own step at the end of a switch, asks the same question first, and
+when the answer is no says so and goes on. A Mac set up unattended therefore
+has no `admin` account until its person first types `fleet-update`, and
+cannot be reached this way before that.
+
 What is not known:
 
-- What the unattended first switch does with it. The expectation is that
-  the account and Remote Login arrive and the sudo rule is refused, leaving
-  `admin` without root until the person next runs `fleet-update`, which says
-  so in its output. If creating the account is refused instead, that switch
-  fails and stops, as any failed first switch does.
+- Whether that change works: nothing has run it on a Mac, in a terminal or
+  unattended. On Linux it was only evaluated, and its branches run against
+  stand-ins for the macOS commands.
+- What the rest of an unattended switch does now that it gets further. It
+  has never reached the step that turns Remote Login on.
 - Whether macOS's own updates leave Remote Login on.
 
 To check it on a Mac, after `fleet-update` there and from another machine:

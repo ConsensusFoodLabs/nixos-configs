@@ -1910,7 +1910,7 @@ without it is no less compliant.
 - *No password, where the NixOS account has a provisioned one.* There is no
   per-Mac secret to derive it from (D24 is NixOS machinery), and a console
   login for `admin` is not needed on a machine Apple Business can erase.
-  nix-darwin creates the account with `sysadminctl`, and what password that
+  The account is created with `sysadminctl`, and what password that
   leaves it with is not documented by anyone, Apple included. So the module
   strips the account to the shape of macOS's own role accounts and then
   looks; the sudo rule is written only if the account is seen to have no
@@ -1941,8 +1941,12 @@ opinion wants `PermitRootLogin no`, and the NixOS laptops have it.
 key opened `admin` from another laptop and `sudo` was root. It took a second
 attempt. macOS admits to Remote Login only members of `com.apple.access_ssh`,
 which holds the Administrators group, and the account had to be added to it
-(docs/macos.md). Applied by a `fleet-update` typed at the Mac; the unattended
-first switch has not met it.
+(docs/macos.md). Applied by a `fleet-update` typed at the Mac. The unattended
+first switch met it on `mba-oleg` on 2026-12-24 and failed: macOS will not
+let it create an account, and nix-darwin aborts the switch on that. The
+account is now made by the module's own step, which skips what it is
+refused, so a Mac set up unattended gets it at its person's first
+`fleet-update`. That change has not run on a Mac.
 
 **Revisit when:** a Mac is next set up from nothing, which is when the
 unattended switch meets it; and again with D32, when there is a VPN to bind
