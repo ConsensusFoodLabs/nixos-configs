@@ -1,9 +1,9 @@
 # Macs
 
-**Status: one Mac is set up, the administrator's own, and its disk is not
-encrypted yet.** `mba-oleg` was enrolled on 2026-12-24 and has its name, Nix
-and its configuration; FileVault was still off there that afternoon, waiting
-for a logout, and the rest of the baseline has not been looked at on it.
+**Status: one Mac is set up, the administrator's own.** `mba-oleg` was
+enrolled on 2026-12-24 and has its name, Nix and its configuration. FileVault
+is on there, since a logout that afternoon; the rest of the baseline has not
+been looked at on it.
 `mba-igor` went through enrolment in December 2026 as a test and the baseline
 was checked on it. On 2026-12-24 it was erased from Apple Business, so that
 it can go to the person it is named for, and is having macOS reinstalled.
@@ -169,7 +169,10 @@ Where each stood on `mba-igor`, the first Mac to be enrolled:
 On `mba-oleg`, enrolled on 2026-12-24, one of these has been looked at.
 `fdesetup status` said Off with "deferred enablement" active for the
 account, more than two hours after the Mac was set up: the same wait for a logout,
-on a Mac that was in use and had not had one.
+on a Mac that was in use and had not had one. After its person logged out
+and in, within the half hour, it said On, with a personal recovery key and
+no institutional one. Whether Apple Business holds that key has not been
+looked at.
 
 **Apple Business reported FileVault and the firewall as Off at first**, and
 listed the Mac under "FileVault Turned Off" and "Firewall Turned Off", while
@@ -388,9 +391,9 @@ in Apple Business. Two have been enrolled. On the first, while it was, disk
 encryption, screen locking, the firewall and update deadlines were set by a
 baseline that applies to every person by default, and Apple Business
 reported each as in effect; it has since been erased for its next holder.
-The second, `mba-oleg`, is in use by an administrator. Its disk was not yet
-encrypted on the day it was enrolled, and nobody has looked at the rest of
-the baseline on it.
+The second, `mba-oleg`, is in use by an administrator. Its disk is
+encrypted, which the Mac itself was asked and Apple Business was not, and
+nobody has looked at the rest of the baseline on it.
 
 What cannot: that the organization can recover an encrypted Mac — no recovery
 key has been downloaded and decrypted — or that remote lock works, since it
