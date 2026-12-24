@@ -1820,7 +1820,8 @@ person types it in Setup Assistant and nothing here can change it afterwards.
 The rule is therefore a procedure and not a mechanism: the account is created
 with the person's inventory name. `localUser` on a Mac's entry overrides it,
 and exists because `mba-igor`'s account was created as `mingaleg` while the
-Mac is assigned to `oleg`. It leaves with that account when the Mac is erased.
+Mac was assigned to `oleg`. That entry lost it on 2026-12-24, when an erase
+was sent to the Mac for Igor; the option stays, unused.
 
 **What it reads from `macs`.** D43 said nothing evaluates that set, and D44
 already made that untrue for hostnames. Now a mistake in it — a Mac assigned
@@ -1869,7 +1870,11 @@ after delivery of the package from Apple Business failed. The Mac follows
 `main` through `fleet-update`, which has delivered one change to it. On
 2026-12-20 Nix was removed and installed again from Apple Business by a
 background task, and then the Mac was erased and the task brought back both
-Nix and the configuration (docs/macos.md).
+Nix and the configuration (docs/macos.md). On 2026-12-24 an erase was sent
+to `mba-igor` so that it can go to Igor, earlier than planned, and `mba-oleg`
+was added for oleg. Apple Business assigns the Nix task to both of them, so
+both Macs take Nix when they are set up. The decision this entry asks for at
+that point has not been made.
 
 **Revisit when:** the spike has run for a few weeks, or `mba-igor` is erased
 for Igor in mid-January 2027, whichever is first. At that point either the

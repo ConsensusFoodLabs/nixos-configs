@@ -40,6 +40,13 @@
       admin = false;
       active = true;
     };
+
+    igor = {
+      fullName = "Igor Grigoriev";
+      email = "igor@consensusfoods.com";
+      admin = false;
+      active = true;
+    };
   };
 
   # NixOS laptops, built from this repository. Every entry here becomes a
@@ -70,8 +77,8 @@
   #
   # Two things read this set. fleet-macnames takes the hostnames from it
   # (D44). And each entry becomes a darwinConfiguration, which is a spike: it
-  # reaches a Mac only if someone installs Nix there and applies it by hand
-  # (D45).
+  # reaches a Mac only if Apple Business has been told to install Nix for its
+  # person, or someone does that by hand (D45, docs/macos.md).
   #
   # It is a separate set rather than a flag on `devices` so that nothing which
   # walks `devices` can mistake a Mac for a machine it should build, install
@@ -84,16 +91,17 @@
   # and then there is nothing to say. It exists for a Mac whose account was
   # made under another name, since nothing here can rename one.
   macs = {
-    # Named for where it is going. It is with oleg while the Mac setup is
-    # tested, until about mid-January 2027, and is then erased and handed to
-    # Igor Grigoriev — who is added to `people` in the pull request that
-    # changes `assignedTo`.
+    # With oleg for testing through December 2026, under an account named
+    # `mingaleg`, which is what `localUser` was first needed for. An erase was
+    # sent to it on 2026-12-24, ahead of its going to Igor (docs/macos.md).
     "mba-igor" = {
       model = "macbook-air-13-m5";
+      assignedTo = "igor";
+    };
+
+    "mba-oleg" = {
+      model = "macbook-air-13-m5";
       assignedTo = "oleg";
-      # The test account was created as `mingaleg` by mistake. Goes when the
-      # Mac is erased for Igor.
-      localUser = "mingaleg";
     };
 
     "mba-wan" = {

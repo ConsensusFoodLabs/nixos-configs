@@ -1,8 +1,9 @@
 # Turns an entry in the inventory's `macs` into a nix-darwin configuration.
 #
-# A SPIKE (D45). It is applied by hand to one test Mac, and nothing puts it
-# on any other. It is here to find out what Nix on a Mac costs, not because
-# that has been decided.
+# A SPIKE (D45). It reaches a Mac whose person has been given the Nix
+# install task in Apple Business (docs/macos.md), or one where someone
+# applies it by hand, and no other. It is here to find out what Nix on a Mac
+# costs, not because that has been decided.
 #
 # What this can never be: the Mac's security baseline. Disk encryption, the
 # screen lock, the firewall, update deadlines, lock and erase belong to Apple

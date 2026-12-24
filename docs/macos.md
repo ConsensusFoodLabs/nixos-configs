@@ -1,11 +1,14 @@
 # Macs
 
-**Status: one Mac enrolled, as a test.** `mba-igor` went through enrolment in
-December 2026 and the baseline was checked on it. Two things are still
-unproven: that an escrowed FileVault recovery key can actually be decrypted,
-and that an ordinary person — not an administrator — is sent through Google
-when they sign in. `mba-wan` is not enrolled. Each section says what has and
-has not been seen to work.
+**Status: one Mac has been enrolled, as a test, and no Mac is set up today.**
+`mba-igor` went through enrolment in December 2026 and the baseline was
+checked on it. On 2026-12-24 an erase was sent to it from Apple Business, so
+that it can go to the person it is named for. Two things are still unproven:
+that an escrowed FileVault recovery key can actually be decrypted, and that
+an ordinary person — not an administrator — is sent through Google when they
+sign in. `mba-oleg` and `mba-wan` are registered in Apple Business and have
+not been switched on. Each section says what has and has not been seen to
+work.
 
 ## How a Mac is managed
 
@@ -43,8 +46,9 @@ serial and the inventory knows it by hostname. The two are joined in
 `fleet/secrets/<host>.yaml`, encrypted, because naming the Macs needs it
 (D44).
 
-`localUser` is the name of the account on the Mac, for the one Mac where it
-is not the person's inventory name. It matters only to the Nix spike (below).
+`localUser` is the name of the account on the Mac, for a Mac where it is not
+the person's inventory name. No Mac has one today. It matters only to the Nix
+spike (below).
 
 Each entry is evaluated as a nix-darwin configuration (D45), so an
 `assignedTo` that names nobody fails `nix eval` of that Mac — when someone
@@ -138,7 +142,7 @@ configurations making four claims:
 | macOS updates install by a deadline | Software Update |
 | The firewall is on | Application Layer Firewall |
 
-Where each stands on `mba-igor`, the one Mac enrolled:
+Where each stood on `mba-igor`, the one Mac that has been enrolled:
 
 - **Screen lock and update deadline: in effect.** The lock was seen on the
   Mac. Apple Business showed macOS 27.2.1 pending with an enforcement date,
@@ -208,10 +212,12 @@ enforce and see, not a limit on what its owner can install — the same position
 
 ## FileVault recovery keys
 
-**FileVault is on. No escrow has ever been confirmed.** `mba-igor` was
-erased on 2026-12-20 and encrypted again the same day (above), so it has a
-new recovery key and the one it had before is void. Whether Apple Business
-holds the new one has not been looked at.
+**No escrow has ever been confirmed, and no Mac is encrypted today.**
+`mba-igor` was erased on 2026-12-20 and encrypted again the same day
+(above), which gave it a new recovery key and voided the one before. On
+2026-12-24 Apple Business showed FileVault as On for it and offered that key
+to download. Nobody downloaded it, and the erase sent the same day voids it
+too. The test waits for the next Mac to be enrolled.
 
 Before the erase: while Apple Business was reporting FileVault as Off for
 `mba-igor` it held no recovery key for it and offered none to download;
@@ -254,7 +260,10 @@ That is also how a key is rotated after it has been used or read.
 ## Hostnames
 
 **Working on one Mac.** The archive was built, uploaded, and `mba-igor` took
-its name from it. `mba-wan` is in the table and has not been enrolled.
+its name from it. `mba-oleg` and `mba-wan` are in the table and have not been
+enrolled. The archive was replaced once, on 2026-12-24, to add `mba-oleg`;
+Apple Business took the new file, and what a Mac does with a replaced archive
+is still unseen, since none was enrolled to receive it.
 
 macOS names a Mac after whoever set it up — `Olegs-MacBook-Air` — and Apple
 Business has no setting for the name. A script does it instead (D44): Apple
@@ -310,8 +319,19 @@ and Settings) and set up again by the same person. It enrolled on its own,
 took its name back, and got Nix and its configuration with nobody typing a
 command (below). The firewall came back by itself; FileVault came back
 only after a logout (the baseline).
-Lock and erase from Apple Business have not been used, and no Mac has gone
-from one person to another.
+No Mac has gone from one person to another, and lock from Apple Business
+has not been used.
+
+**Erase from Apple Business has been asked for once, and its effect on the
+Mac has not been checked.** On 2026-12-24 it was chosen for `mba-igor`
+(Devices > Inventory > the Mac > More > Erase). Apple Business had last seen
+the Mac that morning, and straight away showed "Device was erased". That is
+what Apple Business says; nobody has yet looked at the Mac. Two things it
+said on the way that are worth knowing beforehand: the Mac tries to erase
+its contents and settings, and if that fails it is erased fully and needs
+macOS reinstalled; and the device's page afterwards holds a PIN "to unlock
+the device and reinstall macOS", although the confirmation had said none
+would be needed.
 
 1. Erase it — from the Mac, or from Apple Business. Not optional: the previous
    person's account and files are on it.
@@ -321,8 +341,9 @@ from one person to another.
 3. Enrol it as above. An erased Mac goes back through Setup Assistant and
    re-enrols on its own.
 
-`mba-igor` is the first case: it is with oleg while this document is tested
-and goes to its owner afterwards.
+`mba-igor` is the first case. It was with oleg while this document was
+tested. On 2026-12-24 the erase was sent and the inventory changed; setting
+it up is Igor's to do, with an account named `igor`.
 
 ## Offboarding
 
@@ -343,15 +364,18 @@ for a Mac:
 
 ## Describing this accurately
 
-What can be said today: the Macs are organization-owned and registered in
-Apple Business; one of the two is enrolled, and on it disk encryption, screen
-locking, the firewall and update deadlines are set by a baseline that applies
-to every person by default, and Apple Business reports each as in effect.
+What can be said today: the three Macs are organization-owned and registered
+in Apple Business. One has been enrolled, and while it was, disk encryption,
+screen locking, the firewall and update deadlines were set on it by a
+baseline that applies to every person by default, and Apple Business
+reported each as in effect. It has since been erased for its next holder,
+and none of the three is in anyone's hands set up.
 
 What cannot: that the organization can recover an encrypted Mac — no recovery
-key has been downloaded and decrypted — or that either remote lock or erase
-works, since neither has been used. `mba-wan` is not enrolled and none of
-this is true of it yet.
+key has been downloaded and decrypted — or that remote lock or erase works:
+lock has not been used, and the one erase asked for has not been checked on
+the Mac. `mba-oleg` and `mba-wan` are not enrolled and none of this is true
+of them yet.
 
 Nothing collects compliance evidence from either half of the fleet (D17).
 Apple Business can show the state of a Mac; nobody has decided what is
@@ -359,8 +383,12 @@ reviewed, how often, or where the result is kept.
 
 ## Nix on a Mac
 
-**A spike, on `mba-igor` only (D45).** Not decided for the Macs in general
-(D43), and nobody's Mac gets Nix as part of enrolment.
+**A spike, seen on `mba-igor` only (D45).** Not decided for the Macs in
+general (D43). It is not part of enrolment for everyone: a Mac gets Nix when
+its person is assigned the Blueprint that carries the install task (below).
+On 2026-12-24 that Blueprint had two people in it, oleg and Igor, so
+`mba-oleg` and `mba-igor` take Nix when they are set up, and `mba-wan` does
+not.
 
 What it is: every entry in `macs` is also a `darwinConfiguration` in this
 flake, built by nix-darwin from `modules/darwin`. It carries the same shared
@@ -553,10 +581,10 @@ To put it on a Mac:
 its name from `assignedTo`: a Mac assigned to `wan` expects `/Users/wan`.
 macOS asks the person to choose that name in Setup Assistant, and nothing
 here can create or rename the account. So a Mac that is to take Nix has its
-account created with the person's inventory name. `mba-igor`'s was not — it
-is `mingaleg`, and the Mac is assigned to `oleg` — which is what `localUser`
-in the inventory is for. It is an exception to carry, not a second way of
-doing it.
+account created with the person's inventory name. `mba-igor`'s first one
+was not — it was `mingaleg`, while the Mac was assigned to `oleg` — which is
+what `localUser` in the inventory is for. It is an exception to carry, not a
+second way of doing it, and no Mac carries it now.
 
 To take it off again: `sudo darwin-uninstaller`, then
 `sudo /nix/nix-installer uninstall`. The shell files home-manager put in the
