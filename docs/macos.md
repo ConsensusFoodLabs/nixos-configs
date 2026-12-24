@@ -2,8 +2,8 @@
 
 **Status: one Mac has been enrolled, as a test, and no Mac is set up today.**
 `mba-igor` went through enrolment in December 2026 and the baseline was
-checked on it. On 2026-12-24 an erase was sent to it from Apple Business, so
-that it can go to the person it is named for. Two things are still unproven:
+checked on it. On 2026-12-24 it was erased from Apple Business, so that it
+can go to the person it is named for, and is having macOS reinstalled. Two things are still unproven:
 that an escrowed FileVault recovery key can actually be decrypted, and that
 an ordinary person — not an administrator — is sent through Google when they
 sign in. `mba-oleg` and `mba-wan` are registered in Apple Business and have
@@ -322,16 +322,26 @@ only after a logout (the baseline).
 No Mac has gone from one person to another, and lock from Apple Business
 has not been used.
 
-**Erase from Apple Business has been asked for once, and its effect on the
-Mac has not been checked.** On 2026-12-24 it was chosen for `mba-igor`
-(Devices > Inventory > the Mac > More > Erase). Apple Business had last seen
-the Mac that morning, and straight away showed "Device was erased". That is
-what Apple Business says; nobody has yet looked at the Mac. Two things it
-said on the way that are worth knowing beforehand: the Mac tries to erase
-its contents and settings, and if that fails it is erased fully and needs
-macOS reinstalled; and the device's page afterwards holds a PIN "to unlock
-the device and reinstall macOS", although the confirmation had said none
-would be needed.
+**Erase from Apple Business has been used once, and it cost a reinstall of
+macOS.** On 2026-12-24 it was chosen for `mba-igor` (Devices > Inventory >
+the Mac > More > Erase). Apple Business had last seen the Mac that morning,
+and straight away showed "Device was erased". The confirmation had said the
+Mac tries to erase its contents and settings, and that if that fails it is
+erased fully and needs macOS reinstalled. The second is what happened: the
+Mac was found in Recovery, at the window that offers Reinstall macOS, and
+the reinstall was started from there. Why the lighter erase failed is not
+known. Whether the reinstall finishes and the Mac enrols afterwards has not
+been seen yet.
+
+So the two ways to erase are not equal. From the Mac (Erase All Content and
+Settings) it was back at Setup Assistant by itself. From Apple Business it
+needed someone at the Mac, a network and a long download before it could be
+handed to anyone. Prefer the Mac's own erase when the Mac is to hand, and
+keep the one from Apple Business for a Mac that is not.
+
+The device's page in Apple Business afterwards holds a PIN "to unlock the
+device and reinstall macOS", although the confirmation had said none would
+be needed. Whether the Mac asks for it anywhere was not noted.
 
 1. Erase it — from the Mac, or from Apple Business. Not optional: the previous
    person's account and files are on it.
@@ -342,8 +352,8 @@ would be needed.
    re-enrols on its own.
 
 `mba-igor` is the first case. It was with oleg while this document was
-tested. On 2026-12-24 the erase was sent and the inventory changed; setting
-it up is Igor's to do, with an account named `igor`.
+tested. On 2026-12-24 it was erased and the inventory changed; once macOS
+is back on it, setting it up is Igor's to do, with an account named `igor`.
 
 ## Offboarding
 
@@ -372,9 +382,10 @@ reported each as in effect. It has since been erased for its next holder,
 and none of the three is in anyone's hands set up.
 
 What cannot: that the organization can recover an encrypted Mac — no recovery
-key has been downloaded and decrypted — or that remote lock or erase works:
-lock has not been used, and the one erase asked for has not been checked on
-the Mac. `mba-oleg` and `mba-wan` are not enrolled and none of this is true
+key has been downloaded and decrypted — or that remote lock works, since it
+has not been used. Remote erase has been used once: the Mac was left in
+Recovery, needing macOS reinstalled. That nothing of its contents survived
+was not checked separately. `mba-oleg` and `mba-wan` are not enrolled and none of this is true
 of them yet.
 
 Nothing collects compliance evidence from either half of the fleet (D17).
